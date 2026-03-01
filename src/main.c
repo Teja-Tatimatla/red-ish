@@ -20,7 +20,7 @@
 typedef struct {
     uint8_t* buffer;
     size_t capacity;
-    size_t current_position;
+    size_t cursor;
 } buffer_t;
 
 typedef struct {
@@ -89,7 +89,7 @@ init_buffer() {
         return NULL;
     }
     buffer->capacity = BUFFER_CAPACITY;
-    buffer->current_position = 0;
+    buffer->cursor = 0;
 
     return buffer;
 }
@@ -177,7 +177,7 @@ read_all(connection_t* connection) {
     int read_bytes;
     int fd = connection->connection_fd;
     uint8_t* read_buff = connection->read_buffer->buffer;
-    size_t cursor = connection->read_buffer->current_position;
+    size_t cursor = connection->read_buffer->cursor;
     size_t buff_len = (connection->read_buffer->capacity - cursor);
     for(;;) {
         read_bytes = recv(fd, (read_buff + cursor), buff_len, 0);
@@ -208,7 +208,7 @@ write_all(connection_t* connection) {
     int bytes_written;
     int fd = connection->connection_fd;
     uint8_t* write_buff = connection->write_buffer->buffer;
-    size_t cursor = connection->write_buffer->current_position;
+    size_t cursor = connection->write_buffer->cursor;
 
     char response[] = "+PONG\r\n";
     __ptr_t* dest = memcpy(connection->write_buffer->buffer, &response, strlen(response));
