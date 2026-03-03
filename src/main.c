@@ -29,12 +29,12 @@ typedef struct {
     buffer_t* write_buffer;
 } connection_t;
 
-static connection_t* init_connection(int fd); //Done
-static void destroy_connection(connection_t* connection); //Done
-static buffer_t* init_buffer(void); //Done
-static void destroy_buffer(buffer_t* buffer); //Done
-static int init_listner(void); //Done
-static int set_connection_non_blocking(int fd); //Done
+static connection_t* init_connection(int fd);
+static void destroy_connection(connection_t* connection);
+static buffer_t* init_buffer(void);
+static void destroy_buffer(buffer_t* buffer);
+static int init_listner(void);
+static int set_connection_non_blocking(int fd);
 static int read_all(connection_t* connection);
 static int write_all(connection_t* connection);
 
@@ -185,7 +185,7 @@ read_all(connection_t* connection) {
             if(errno == EAGAIN || errno == EWOULDBLOCK) {
                 return 1;
             }
-            printf("Dailed to read client data: %s\n", strerror(errno));
+            printf("Failed to read client data: %s\n", strerror(errno));
             return -1;
         }
 
@@ -211,7 +211,7 @@ write_all(connection_t* connection) {
     size_t cursor = connection->write_buffer->cursor;
 
     char response[] = "+PONG\r\n";
-    __ptr_t* dest = memcpy(connection->write_buffer->buffer, &response, strlen(response));
+    __ptr_t* dest = memcpy(write_buff, &response, strlen(response));
     if(dest == NULL) {
         printf("Failed to copy response to buffer: %s\n", strerror(errno));
         return -1;
@@ -420,5 +420,6 @@ main() {
 
     }
 
+    close(server_fd);
     return 0;
 }
