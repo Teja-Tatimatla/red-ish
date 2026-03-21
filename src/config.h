@@ -1,0 +1,10 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
+#define PORT 6379
+#define BACKLOG 10
+#define BUFFER_CAPACITY 4096
+#define MAX_EVENTS_PER_LOOP 3000
+#define MAX_CONNECTION 100000
+
+#endif
