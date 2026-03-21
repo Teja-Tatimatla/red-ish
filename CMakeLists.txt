@@ -7,3 +7,5 @@ file(GLOB_RECURSE SOURCE_FILES src/*.c src/*.h)
 set(CMAKE_C_STANDARD 23) # Enable the C23 standard
 
 add_executable(red-ish ${SOURCE_FILES})
+
+target_include_directories(red-ish PRIVATE src/)
