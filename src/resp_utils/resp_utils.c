@@ -1,0 +1,134 @@
+#include <string.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <limits.h>
+
+#include "resp_utils.h"
+
+static int command_equals(uint8_t* command_text, size_t command_len, char* expected_text);
+static uint8_t ascii_to_upper(uint8_t ch);
+
+int
+init_parsed_resp_data_struct(parsed_resp_data_t* resp_data_struct) {
+  if(!resp_data_struct) {
+    return -1;
+  }
+
+  resp_data_struct->cmd = REDIS_CMD_UNKNOWN;
+  resp_data_struct->argc = 0;
+  resp_data_struct->cursor = 0;
+
+  for(size_t i = 0; i < MAX_RESP_ARGUMENTS; i++) {
+    resp_data_struct->argv[i] = NULL;
+    resp_data_struct->argv_len[i] = 0;
+  }
+
+  return 0;
+}
+
+int
+find_crlf_index(uint8_t* buffer, size_t buffer_len, size_t *header_crlf_index) {
+  if(!buffer || buffer_len < 2 || !header_crlf_index) {
+    return -1;
+  }
+
+  for(size_t i = 0; i + 1 < buffer_len; i++) {
+    if(buffer[i] == '\r' && buffer[i + 1] == '\n') {
+      *header_crlf_index = i;
+      return 0;
+    }
+  }
+
+  return -1;
+}
+
+int
+parse_int_bytes(uint8_t *buffer, size_t text_len, int *out_value) {
+  if (!buffer || text_len == 0 || !out_value) {
+    fprintf(stderr, "parse_int_bytes: bad args\n");
+    return -1;
+  }
+
+  fprintf(stderr, "parse_int_bytes: text_len=%zu, bytes=", text_len);
+  for (size_t i = 0; i < text_len; i++) {
+    fprintf(stderr, "%02x ", buffer[i]);
+  }
+  fprintf(stderr, "\n");
+
+  int sign = 1;
+  size_t index = 0;
+
+  if (buffer[0] == '-') {
+    sign = -1;
+    index++;
+    if (index == text_len) {
+      fprintf(stderr, "parse_int_bytes: only '-'\n");
+      return -1;
+    }
+  }
+
+  int value = 0;
+  for (; index < text_len; index++) {
+    if (buffer[index] < '0' || buffer[index] > '9') {
+      fprintf(stderr, "parse_int_bytes: non-digit byte=0x%02x at index=%zu\n",
+              buffer[index], index);
+      return -1;
+    }
+
+    int digit = buffer[index] - '0';
+
+    if (value > (INT_MAX - digit) / 10) {
+      fprintf(stderr, "parse_int_bytes: overflow\n");
+      return -1;
+    }
+
+    value = value * 10 + digit;
+  }
+
+  *out_value = value * sign;
+  fprintf(stderr, "parse_int_bytes: parsed=%d\n", *out_value);
+  return 0;
+}
+
+// Supports only PING and ECHO for now
+redis_command_e
+lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
+  if(command_equals(argv0, argv0_len, "PING") != -1) {
+    return REDIS_CMD_PING;
+  }
+
+  if(command_equals(argv0, argv0_len, "ECHO") != -1) {
+    return REDIS_CMD_ECHO;
+  }
+
+  return REDIS_CMD_UNKNOWN;
+}
+
+static int
+command_equals(uint8_t* command_text, size_t command_len, char* expected_text) {
+  if (!command_text || !expected_text) {
+    return -1;
+  }
+
+  size_t expected_text_len = strlen(expected_text);
+  if (expected_text_len != command_len) {
+    return -1;
+  }
+
+  for (size_t i = 0; i < command_len; i++) {
+    if (ascii_to_upper(command_text[i]) != ascii_to_upper((uint8_t)expected_text[i])) {
+      return -1;
+    }
+  }
+
+  return 1;
+}
+
+static uint8_t
+ascii_to_upper(uint8_t ch) {
+  if(ch >= 'a' && ch <= 'z') {
+    return (uint8_t)(ch - ('a' - 'A'));
+  }
+
+  return ch;
+}

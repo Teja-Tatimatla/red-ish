@@ -2,5 +2,4 @@
 #define EPOLL_MANAGER_H
 
 int epoll_manager();
-
 #endif
