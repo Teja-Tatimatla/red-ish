@@ -2,28 +2,47 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <limits.h>
+#include <stdlib.h>
 
 #include "resp_utils.h"
 
 static int command_equals(uint8_t* command_text, size_t command_len, char* expected_text);
 static uint8_t ascii_to_upper(uint8_t ch);
 
-int
-init_parsed_resp_data_struct(parsed_resp_data_t* resp_data_struct) {
-  if(!resp_data_struct) {
-    return -1;
+resp_data_t*
+init_resp_data() {
+  resp_data_t* parsed_data = (resp_data_t *)malloc(sizeof(*parsed_data));
+  if(parsed_data == NULL) {
+    return NULL;
   }
 
-  resp_data_struct->cmd = REDIS_CMD_UNKNOWN;
-  resp_data_struct->argc = 0;
-  resp_data_struct->cursor = 0;
+  parsed_data->cmd = REDIS_CMD_UNKNOWN;
+  parsed_data->argc = 0;
+  parsed_data->cursor = 0;
 
   for(size_t i = 0; i < MAX_RESP_ARGUMENTS; i++) {
-    resp_data_struct->argv[i] = NULL;
-    resp_data_struct->argv_len[i] = 0;
+    parsed_data->argv[i] = NULL;
+    parsed_data->argv_len[i] = 0;
   }
 
-  return 0;
+  return parsed_data;
+}
+
+void
+destroy_resp_data(resp_data_t* parsed_data) {
+  if(parsed_data == NULL) {
+    return;
+  }
+
+  for(size_t i = 0; i < parsed_data->argc; i++) {
+    if(parsed_data->argv[i] != NULL) {
+      free(parsed_data->argv[i]);
+      parsed_data->argv[i] = NULL;
+    }
+  }
+
+  free(parsed_data);
+  return;
 }
 
 int
@@ -48,12 +67,6 @@ parse_int_bytes(uint8_t *buffer, size_t text_len, int *out_value) {
     fprintf(stderr, "parse_int_bytes: bad args\n");
     return -1;
   }
-
-  fprintf(stderr, "parse_int_bytes: text_len=%zu, bytes=", text_len);
-  for (size_t i = 0; i < text_len; i++) {
-    fprintf(stderr, "%02x ", buffer[i]);
-  }
-  fprintf(stderr, "\n");
 
   int sign = 1;
   size_t index = 0;
@@ -86,7 +99,6 @@ parse_int_bytes(uint8_t *buffer, size_t text_len, int *out_value) {
   }
 
   *out_value = value * sign;
-  fprintf(stderr, "parse_int_bytes: parsed=%d\n", *out_value);
   return 0;
 }
 

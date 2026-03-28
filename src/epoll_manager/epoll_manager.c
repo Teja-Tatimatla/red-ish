@@ -1,4 +1,5 @@
-// TODO: Rework the event loop
+// TODO: Proper error handling
+// TODO: Try to break the event loop into manageable functions
 #include <stdio.h>
 #include <sys/epoll.h>
 #include <string.h>
@@ -12,10 +13,11 @@
 #include "../socket_utils/socket_utils.h"
 #include "../client_handler/client_handler.h"
 #include "../resp_parser/resp_parser.h"
+#include "../resp_response_builder/resp_response_builder.h"
 
 int
 epoll_manager() {
-  int server_fd, epoll_fd, number_of_ready_events, bytes_read, bytes_written;
+  int server_fd, epoll_fd, number_of_ready_events, read_status, write_status;
   struct epoll_event listener_event, events[MAX_EVENTS_PER_LOOP];
 
   setbuf(stdout, NULL);
@@ -60,7 +62,7 @@ epoll_manager() {
       struct epoll_event* event = &events[i];
       connection_t* connection = event->data.ptr;
       uint32_t flags = event->events;
-      parsed_resp_data_t resp_data;
+      resp_data_t resp_data;
 
       if(connection == NULL) {
         for(;;) {
@@ -103,13 +105,12 @@ epoll_manager() {
       }
 
       if(flags & EPOLLIN) {
-        // change variable bytes_read it's misleading
-        bytes_read = read_all(connection);
-        if(bytes_read == -1) {
-          continue;
+        read_status = read_all(connection);
+        if(read_status == -1) {
+          return -1;
         }
 
-        if(bytes_read == 0) {
+        if(read_status == 0) {
           if(epoll_ctl(epoll_fd, EPOLL_CTL_DEL, connection->connection_fd, NULL) < 0) {
             printf("Failed to delete event from the event list: %s\n", strerror(errno));
             return -1;
@@ -120,16 +121,35 @@ epoll_manager() {
           continue;
         }
 
-        if(bytes_read > 0) {
-          // Find a way to avoid this repeating code
-          uint8_t* resp_buffer = connection->read_buffer->buffer;
-          size_t buffer_length = connection->read_buffer->cursor;
-          // *********************
+        if(read_status > 0) {
+          int parse_status = parse_resp_request(connection);
 
+          if(parse_status == -1) {
+            // Handle error properly
+            printf("Parsing Failed\n");
+            return -1;
+          }
 
-          if (parse_resp_request(resp_buffer, buffer_length, &resp_data) == 0) {
-            bytes_written = write_all(connection, &resp_data);
-            if (bytes_written < 0) {
+          if(parse_status == 0) {
+            continue;
+          }
+
+          int resp_res_builder_status = build_resp_response(connection);
+
+          if(resp_res_builder_status == 0) {
+            // Handle error properly
+            printf("Failed to build response\n");
+            return -1;
+          }
+
+          if (resp_res_builder_status == 1) {
+            // Reset read buffer if it's reaching it's capacity
+            // Caveat - Handle case when network buffer sends pending data with new data "prevData\r\n*2\r\nnewData"
+            // Ideally behavior - Only reset the read buffer if it's at capacity
+            connection->read_buffer->cursor = 0;
+
+            write_status = write_all(connection);
+            if (write_status < 0) {
               if(errno == EPIPE) {
                 if(epoll_ctl(epoll_fd, EPOLL_CTL_DEL, connection->connection_fd, NULL) < 0) {
                   printf("Failed to remove disconnected client's event from event list: %s\n", strerror(errno));
@@ -146,18 +166,12 @@ epoll_manager() {
               return -1;
             }
 
-            size_t consumed = resp_data.cursor;
-            size_t remaining = connection->read_buffer->cursor - consumed;
-
-            if (remaining > 0) {
-              memmove(connection->read_buffer->buffer, connection->read_buffer->buffer + consumed, remaining);
-            }
-            connection->read_buffer->cursor = remaining;
-
             if (connection->write_buffer->cursor < connection->write_buffer->length) {
               event->events = EPOLLIN | EPOLLOUT | EPOLLET;
             } else {
               event->events = EPOLLIN | EPOLLET;
+              connection->resp_data->argc = 0;
+              connection->resp_data->cmd = REDIS_CMD_UNKNOWN;
             }
 
             if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, connection->connection_fd, event) < 0) {
@@ -171,8 +185,8 @@ epoll_manager() {
       }
 
       if(flags & EPOLLOUT) {
-        bytes_written = write_all(connection, NULL);
-        if(bytes_written < 0) {
+        write_status = write_all(connection);
+        if(write_status < 0) {
           if(errno == EPIPE) {
             if(epoll_ctl(epoll_fd, EPOLL_CTL_DEL, connection->connection_fd, NULL) < 0) {
               printf("Failed to remove disconnected client event from events list: %s\n", strerror(errno));
@@ -192,6 +206,8 @@ epoll_manager() {
           event->events = EPOLLIN | EPOLLOUT | EPOLLET;
         } else {
           event->events = EPOLLIN | EPOLLET;
+          connection->resp_data->argc = 0;
+          connection->resp_data->cmd = REDIS_CMD_UNKNOWN;
         }
 
         if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, connection->connection_fd, event) < 0) {

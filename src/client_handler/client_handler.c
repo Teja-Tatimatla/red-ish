@@ -6,7 +6,6 @@
 #include <sys/socket.h>
 
 #include "../connection/connection.h"
-#include "../resp_response_builder/resp_response_builder.h"
 
 int
 read_all(connection_t* connection) {
@@ -45,38 +44,13 @@ read_all(connection_t* connection) {
 }
 
 int
-write_all(connection_t* connection, parsed_resp_data_t* resp_data) {
+write_all(connection_t* connection) {
   ssize_t bytes_written;
   int fd = connection->connection_fd;
   uint8_t* write_buff = connection->write_buffer->buffer;
   size_t capacity = connection->write_buffer->capacity;
   size_t cursor = connection->write_buffer->cursor;
   size_t length = connection->write_buffer->length;
-
-  // If there is no pending response, build and queue one
-  if (cursor == length) {
-    size_t response_len = 0;
-    uint8_t* resp_response = build_resp_response(resp_data, &response_len);
-
-    if (resp_response == NULL || response_len == 0) {
-      printf("Failed to build resp response\n");
-      return -1;
-    }
-
-    if (response_len > capacity) {
-      printf("Write buffer at capacity\n");
-      free(resp_response);
-      return -1;
-    }
-
-    memcpy(write_buff, resp_response, response_len);
-    free(resp_response);
-
-    cursor = 0;
-    length = response_len;
-    connection->write_buffer->cursor = 0;
-    connection->write_buffer->length = response_len;
-  }
 
   // Flush pending bytes
   while (cursor < length) {
