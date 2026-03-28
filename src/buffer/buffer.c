@@ -22,6 +22,7 @@ init_buffer() {
     }
     buffer->capacity = BUFFER_CAPACITY;
     buffer->cursor = 0;
+    buffer->length = 0;
 
     return buffer;
 }
@@ -33,6 +34,7 @@ destroy_buffer(buffer_t* buffer) {
     }
 
     free(buffer->buffer);
+    buffer->buffer = NULL;
     free(buffer);
     return;
 }

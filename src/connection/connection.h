@@ -3,10 +3,13 @@
 
 #include "../buffer/buffer.h"
 
-typedef struct {
-    int connection_fd;
-    buffer_t* read_buffer;
-    buffer_t* write_buffer;
+typedef struct resp_data_t resp_data_t;
+
+typedef struct connection_t {
+  int connection_fd;
+  buffer_t* read_buffer;
+  buffer_t* write_buffer;
+  resp_data_t* resp_data;
 } connection_t;
 
 connection_t* init_connection(int fd);

@@ -1,98 +1,102 @@
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
 #include "resp_response_builder.h"
+#include "../connection/connection.h"
 
-static uint8_t* build_error_response(char* err_txt, size_t* response_len);
-static uint8_t* build_simple_string_response(char* text, size_t text_len, size_t* response_len);
-static uint8_t* build_bulk_string_response(uint8_t* text, size_t text_len, size_t* response_len);
+static void build_error_response(buffer_t* write_buffer, char* err_txt);
+static void build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len);
+static int build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_len);
 
-uint8_t*
-build_resp_response(parsed_resp_data_t* resp_data, size_t* response_len) {
-  if(!resp_data) {
-    return build_error_response("ERR invalid request", response_len);
+int
+build_resp_response(connection_t* connection) {
+  if(connection == NULL || connection->resp_data == NULL) {
+    return 0;
   }
+
+  buffer_t* write_buffer = connection->write_buffer;
+  resp_data_t* resp_data = connection->resp_data;
 
   switch(resp_data->cmd) {
     case REDIS_CMD_PING:
       if(resp_data->argc != 1) {
-        return build_error_response("ERR incorrect number of arguments for 'PING'", response_len);
+        build_error_response(write_buffer, "ERR incorrect number of arguments for 'PING'");
+        return 1;
       }
-      return build_simple_string_response("PONG", 4, response_len);
+      build_simple_string_response(write_buffer, "PONG", 4);
+      return 1;
 
     case REDIS_CMD_ECHO:
       if(resp_data->argc != 2) {
-        return build_error_response("ERR incorrect number of arguments for 'ECHO", response_len);
+        build_error_response(write_buffer, "ERR incorrect number of arguments for 'ECHO");
+        return 1;
       }
-      return build_bulk_string_response(resp_data->argv[1], resp_data->argv_len[1], response_len);
+      build_bulk_string_response(write_buffer, resp_data->argv[1], resp_data->argv_len[1]);
+      return 1;
 
     case REDIS_CMD_UNKNOWN:
     default:
-      return build_error_response("ERR unknown command", response_len);
+      build_error_response(write_buffer, "ERR unknown command");
+      return 1;
   }
+
+  return 0;
 }
 
 /* Build -MESSAGE\r\n */
-static uint8_t*
-build_error_response(char* err_txt, size_t* response_len) {
+static void
+build_error_response(buffer_t* write_buffer, char* err_txt) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
   size_t err_txt_len = strlen(err_txt);
 
   // 1(resp type) + err_txt_len + 2(\r\c) + 1(\0)
   //*response_len = 1 + err_txt_len + 2 + 1;
-  *response_len = 1 + err_txt_len + 2;
-  uint8_t* resp_response_buffer = (uint8_t *)malloc(*response_len);
-  if(resp_response_buffer == NULL) {
-    return NULL;
-  }
 
-  resp_response_buffer[0] = '-';
-  memcpy(resp_response_buffer + 1, err_txt, err_txt_len);
-  memcpy(resp_response_buffer + 1 + err_txt_len, "\r\n", 2);
+  buffer[0] = '-';
+  memcpy(buffer + 1, err_txt, err_txt_len);
+  memcpy(buffer + 1 + err_txt_len, "\r\n", 2);
+  write_buffer->length = 1 + err_txt_len + 2;
   //resp_response_buffer[1 + err_txt_len + 2] = '\0';
 
-  return resp_response_buffer;
+  return;
 }
 
 /* Build +TEXT\r\n */
-static uint8_t*
-build_simple_string_response(char* text, size_t text_len, size_t* response_len) {
+static void
+build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
   // 1(resp type) + text_len + 2(\r\c) + 1(\0)
   //*response_len = 1 + text_len + 2 + 1;
-  *response_len = 1 + text_len + 2;
-  uint8_t* resp_response_buffer = (uint8_t *)malloc(*response_len);
-  if(resp_response_buffer == NULL) {
-    return NULL;
-  }
 
-  resp_response_buffer[0] = '+';
-  memcpy(resp_response_buffer + 1, text, text_len);
-  memcpy(resp_response_buffer + 1 + text_len, "\r\n", 2);
+  buffer[0] = '+';
+  memcpy(buffer + 1, text, text_len);
+  memcpy(buffer + 1 + text_len, "\r\n", 2);
+  write_buffer->length = 1 + text_len + 2;
   //resp_response_buffer[1 + text_len + 2] = '\0';
 
-  return resp_response_buffer;
+  return;
 }
 
 /* Build $LEN\r\nTEXT\r\n */
-uint8_t* build_bulk_string_response(uint8_t* text, size_t text_len, size_t* response_len) {
+static int
+build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_len) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
   char header[64];
   int header_len = snprintf(header, sizeof(header), "$%zu\r\n", text_len);
   if(header_len < 0) {
-    return NULL;
+    return 0;
   }
 
   // *response_len = header_len + text_len + 2 + 1;
-  *response_len = header_len + text_len + 2;
-  uint8_t* resp_response_buffer = (uint8_t *)malloc(*response_len);
-  if(resp_response_buffer == NULL) {
-    return NULL;
-  }
 
-  memcpy(resp_response_buffer, header, (size_t)header_len);
-  memcpy(resp_response_buffer + header_len, text, text_len);
-  memcpy(resp_response_buffer + header_len + text_len, "\r\n", 2);
+  memcpy(buffer, header, (size_t)header_len);
+  memcpy(buffer + header_len, text, text_len);
+  memcpy(buffer + header_len + text_len, "\r\n", 2);
+  write_buffer->length = header_len + text_len + 2;
   //resp_response_buffer[header_len + text_len + 2] = '\0';
 
-  return resp_response_buffer;
+  return 1;
 }
