@@ -2,6 +2,8 @@
 #define CONNECTION_H
 
 #include "../buffer/buffer.h"
+#include "../data_structures/hash_map.h"
+#include "../config.h"
 
 typedef struct resp_data_t resp_data_t;
 
@@ -10,6 +12,7 @@ typedef struct connection_t {
   buffer_t* read_buffer;
   buffer_t* write_buffer;
   resp_data_t* resp_data;
+  node_t** store;
 } connection_t;
 
 connection_t* init_connection(int fd);

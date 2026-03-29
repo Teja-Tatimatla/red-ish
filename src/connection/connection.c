@@ -7,6 +7,7 @@
 #include "connection.h"
 #include "../buffer/buffer.h"
 #include "../resp_utils/resp_utils.h"
+#include "../data_structures/hash_map.h"
 
 connection_t*
 init_connection(int fd) {
@@ -20,10 +21,11 @@ init_connection(int fd) {
   connection->read_buffer = init_buffer();
   connection->write_buffer = init_buffer();
   connection->resp_data = init_resp_data();
-  if(connection->read_buffer == NULL || connection->write_buffer == NULL || connection->resp_data == NULL) {
-      printf("Failed to allocate memory for connection structure: %s\n", strerror(errno));
-      destroy_connection(connection);
-      return NULL;
+  connection->store = init_hash_map();
+  if(connection->read_buffer == NULL || connection->write_buffer == NULL || connection->resp_data == NULL || connection->store == NULL) {
+    printf("Failed to allocate memory for connection structure: %s\n", strerror(errno));
+    destroy_connection(connection);
+    return NULL;
   }
 
   return connection;
@@ -39,6 +41,7 @@ destroy_connection(connection_t* connection) {
   destroy_buffer(connection->read_buffer);
   destroy_buffer(connection->write_buffer);
   destroy_resp_data(connection->resp_data);
+  destroy_hash_map(connection->store);
   free(connection);
 
   return;
