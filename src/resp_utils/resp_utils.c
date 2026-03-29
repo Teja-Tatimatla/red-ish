@@ -113,6 +113,14 @@ lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
     return REDIS_CMD_ECHO;
   }
 
+  if(command_equals(argv0, argv0_len, "GET") != -1) {
+    return REDIS_CMD_GET;
+  }
+
+  if(command_equals(argv0, argv0_len, "SET") != -1) {
+    return REDIS_CMD_SET;
+  }
+
   return REDIS_CMD_UNKNOWN;
 }
 
