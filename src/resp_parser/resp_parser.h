@@ -34,6 +34,13 @@ typedef enum {
   REDIS_CMD_GET
 } redis_command_e;
 
+typedef enum {
+  UNKONWN_OPTION,
+  NONE,
+  SET_PX,
+  SET_EX
+} redis_cmd_set_options_e;
+
 typedef struct resp_data_t {
   redis_command_e cmd;
   size_t argc;

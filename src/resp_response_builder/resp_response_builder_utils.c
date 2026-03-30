@@ -65,5 +65,6 @@ build_null_bulk_string(buffer_t* write_buffer) {
   uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
 
   memcpy(buffer, "$-1\r\n", 5);
+  write_buffer->length = 5;
   return 1;
 }

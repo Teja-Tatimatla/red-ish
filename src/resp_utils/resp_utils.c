@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <sys/time.h>
+#include <sys/types.h>
 
 #include "resp_utils.h"
 
@@ -124,6 +126,19 @@ lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
   return REDIS_CMD_UNKNOWN;
 }
 
+redis_cmd_set_options_e
+lookup_set_option(uint8_t* argv_i, size_t argv_i_len) {
+  if(command_equals(argv_i, argv_i_len, "EX") != -1) {
+    return SET_EX;
+  }
+
+  if(command_equals(argv_i, argv_i_len, "PX") != -1) {
+    return SET_PX;
+  }
+
+  return UNKONWN_OPTION;
+}
+
 static int
 command_equals(uint8_t* command_text, size_t command_len, char* expected_text) {
   if (!command_text || !expected_text) {
@@ -151,4 +166,19 @@ ascii_to_upper(uint8_t ch) {
   }
 
   return ch;
+}
+
+long long
+get_time_ms() {
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  // milliseconds + microseconds
+  return (long long)tv.tv_sec * 1000 + (tv.tv_usec / 1000);
+}
+
+long
+get_time_sec() {
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return (long)tv.tv_sec;
 }

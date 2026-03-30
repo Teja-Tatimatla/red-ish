@@ -7,7 +7,7 @@
 #include "connection.h"
 #include "../buffer/buffer.h"
 #include "../resp_utils/resp_utils.h"
-#include "../data_structures/hash_map.h"
+#include "../store_manager/store_manager.h"
 
 connection_t*
 init_connection(int fd) {
