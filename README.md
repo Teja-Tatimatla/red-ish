@@ -13,8 +13,5 @@ cmake -S . -B build
 cmake --build build
 ```
 
-## For Testing 
-```cmd
-printf '*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n' | nc localhost 6379
-printf '*1\r\n$4\r\nPING\r\n' | nc localhost 6379
-```
+## TODO
+Streamline all interfaces to connection_t and let functions extract the field they need.

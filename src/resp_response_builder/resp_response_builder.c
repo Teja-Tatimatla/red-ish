@@ -1,3 +1,4 @@
+//TODO: Handle node clean up when
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,7 +8,7 @@
 #include "resp_response_builder.h"
 #include "resp_response_builder_utils.h"
 #include "../connection/connection.h"
-#include "../data_structures/hash_map.h"
+#include "../store_manager/store_manager.h"
 
 static int respond_to_ping(buffer_t* write_buffer, resp_data_t* resp_data);
 static int respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data);
@@ -30,7 +31,7 @@ build_resp_response(connection_t* connection) {
       return respond_to_ping(write_buffer, resp_data);
 
     case REDIS_CMD_ECHO:
-      return respond_to_ping(write_buffer, resp_data);
+      return respond_to_echo(write_buffer, resp_data);
 
     case REDIS_CMD_SET:
       return respond_to_set(write_buffer, resp_data, store);
@@ -59,7 +60,7 @@ respond_to_ping(buffer_t* write_buffer, resp_data_t* resp_data) {
 int
 respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data) {
   if(resp_data->argc != 2) {
-    build_error_response(write_buffer, "ERR incorrect number of arguments for 'ECHO");
+    build_error_response(write_buffer, "ERR incorrect number of arguments for 'ECHO'");
     return 1;
   }
   build_bulk_string_response(write_buffer, resp_data->argv[1], resp_data->argv_len[1]);
@@ -68,19 +69,24 @@ respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data) {
 
 int
 respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
-  if(resp_data->argc != 3) {
+  if(resp_data->argc < 3 || resp_data->argc > 5) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'SET");
     return 1;
   }
-  uint8_t* s_key = resp_data->argv[1];
-  size_t s_key_len = resp_data->argv_len[1];
-
-  uint8_t* value = resp_data->argv[2];
-  size_t value_len = resp_data->argv_len[2];
-  if(set_store((char *)s_key, s_key_len, (char *)value, value_len, store) == 0) {
+  /*
+   * set_store return -1 when malloc fails.
+   * it return 0 when set has invalid options. Before returning 0,
+   * it'll populate the write_buffer with appropriate error message.
+   * ir returns 1 on success.
+   */
+  int set_store_status = set_store(write_buffer, resp_data, store);
+  if(set_store_status == -1) {
     build_error_response(write_buffer, "ERR could not set key");
     return 1;
+  } else if(set_store_status == 0) {
+    return 1;
   }
+
   build_simple_string_response(write_buffer, "OK", 2);
   return 1;
 }
@@ -91,13 +97,15 @@ respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'GET");
     return 1;
   }
+
   node_t* node;
-  uint8_t* g_key = resp_data->argv[1];
-  size_t g_key_len = resp_data->argv_len[1];
-  if((node = get_store((char *)g_key, g_key_len, store)) == NULL) {
+  uint8_t* key = resp_data->argv[1];
+  size_t key_len = resp_data->argv_len[1];
+  if((node = get_store((char *)key, key_len, store)) == NULL) {
     build_null_bulk_string(write_buffer);
     return 1;
   }
+
   build_bulk_string_response(write_buffer, (uint8_t *)node->value, node->value_len);
   return 1;
 }

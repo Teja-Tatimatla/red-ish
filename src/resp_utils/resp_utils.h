@@ -8,4 +8,7 @@ void destroy_resp_data(resp_data_t* resp_data);
 int find_crlf_index(uint8_t* buffer, size_t buffer_len, size_t* header_crlf_index);
 int parse_int_bytes(uint8_t* buffer, size_t text_len, int* number_of_args);
 redis_command_e lookup_redis_command(uint8_t* argv0, size_t argv0_len);
+redis_cmd_set_options_e lookup_set_option(uint8_t* argv_i, size_t argv_i_len);
+long long get_time_ms();
+long get_time_sec();
 #endif

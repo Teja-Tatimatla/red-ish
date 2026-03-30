@@ -2,7 +2,7 @@
 #define CONNECTION_H
 
 #include "../buffer/buffer.h"
-#include "../data_structures/hash_map.h"
+#include "../store_manager/store_manager.h"
 #include "../config.h"
 
 typedef struct resp_data_t resp_data_t;
