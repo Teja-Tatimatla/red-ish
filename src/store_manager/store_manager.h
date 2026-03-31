@@ -19,7 +19,7 @@ typedef struct node_t {
 } node_t;
 
 node_t** init_hash_map();
-int set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store);
+int set_store(resp_data_t* resp_data, node_t** store);
 node_t* get_store(char* key, size_t key_len, node_t** store);
 void destroy_hash_map(node_t** store);
 #endif

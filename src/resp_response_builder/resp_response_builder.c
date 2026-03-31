@@ -47,7 +47,7 @@ build_resp_response(connection_t* connection) {
   return 0;
 }
 
-int
+static int
 respond_to_ping(buffer_t* write_buffer, resp_data_t* resp_data) {
   if(resp_data->argc != 1) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'PING'");
@@ -57,7 +57,7 @@ respond_to_ping(buffer_t* write_buffer, resp_data_t* resp_data) {
   return 1;
 }
 
-int
+static int
 respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data) {
   if(resp_data->argc != 2) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'ECHO'");
@@ -67,23 +67,23 @@ respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data) {
   return 1;
 }
 
-int
+static int
 respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
-  if(resp_data->argc < 3 || resp_data->argc > 5) {
+  if(resp_data->argc != 3 && resp_data->argc != 5) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'SET");
     return 1;
   }
   /*
    * set_store return -1 when malloc fails.
-   * it return 0 when set has invalid options. Before returning 0,
-   * it'll populate the write_buffer with appropriate error message.
-   * ir returns 1 on success.
+   * it return 0 when set has invalid options.
+   * it returns 1 on success.
    */
-  int set_store_status = set_store(write_buffer, resp_data, store);
+  int set_store_status = set_store(resp_data, store);
   if(set_store_status == -1) {
     build_error_response(write_buffer, "ERR could not set key");
     return 1;
   } else if(set_store_status == 0) {
+    build_error_response(write_buffer, "ERR invalid additional arguments for SET");
     return 1;
   }
 
@@ -91,7 +91,7 @@ respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
   return 1;
 }
 
-int
+static int
 respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
   if(resp_data->argc != 2) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'GET");
@@ -110,7 +110,7 @@ respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
   return 1;
 }
 
-int
+static int
 respond_to_unknown_cmd(buffer_t* write_buffer) {
   build_error_response(write_buffer, "ERR unknown command");
   return 1;

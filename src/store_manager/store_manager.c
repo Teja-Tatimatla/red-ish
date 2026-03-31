@@ -8,11 +8,10 @@
 #include "store_manager.h"
 #include "../config.h"
 #include "../resp_utils/resp_utils.h"
-#include "../resp_response_builder/resp_response_builder_utils.h"
 
 static unsigned long djb2_hash_func(unsigned char *str, size_t str_len);
 void destroy_node(node_t* node);
-static int process_set_options(buffer_t* write_buffer, resp_data_t* resp_data, node_t* node);
+static int process_set_options(resp_data_t* resp_data, node_t* node);
 static int get_store_check_timer(node_t* node);
 static void delete_node(node_t** store, node_t* node, size_t index, int is_external_chain);
 
@@ -77,8 +76,7 @@ init_node() {
 }
 
 int
-set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
-  // NULL values can not be stored
+set_store(resp_data_t* resp_data, node_t** store) {
   if(resp_data == NULL || store == NULL) {
     printf("Invalid args for set_store\n");
     return -1;
@@ -129,9 +127,8 @@ set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
     // Doing this before adding the node to the store, else if process_set_options() fails
     // the node has to be deleted from the store.
     if(is_option_present == 1) {
-      if(process_set_options(write_buffer, resp_data, node) == 0) {
+      if(process_set_options(resp_data, node) == 0) {
         destroy_node(node);
-        // returning 1 because the error has been handled
         return 0;
       }
     }
@@ -155,9 +152,8 @@ set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
       // Doing this before setting new values, else if process_set_options() fails
       // the node has to be restored.
       if(is_option_present == 1) {
-        if(process_set_options(write_buffer, resp_data, curr) == 0) {
+        if(process_set_options(resp_data, curr) == 0) {
           destroy_node(curr);
-          // returning 1 because the error has been handled
           return 0;
         }
       }
@@ -204,9 +200,8 @@ set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
   // Doing this before adding the node to the store, else if process_set_options() fails
   // the node has to be deleted from the store.
   if(is_option_present == 1) {
-    if(process_set_options(write_buffer, resp_data, node) == 0) {
+    if(process_set_options(resp_data, node) == 0) {
       destroy_node(node);
-      // returning 1 because the error has been handled
       return 0;
     }
   }
@@ -217,7 +212,7 @@ set_store(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
 
 // Re-think this function, try to avoid build_error_respponse() here for design consistency
 static int
-process_set_options(buffer_t* write_buffer, resp_data_t* resp_data, node_t* node) {
+process_set_options(resp_data_t* resp_data, node_t* node) {
   long long time_now;
   int timer;
   uint8_t* cmd = resp_data->argv[3];
@@ -231,7 +226,6 @@ process_set_options(buffer_t* write_buffer, resp_data_t* resp_data, node_t* node
     case SET_EX:
       time_now = get_time_sec();
       if(parse_int_bytes(timer_bytes, timer_butes_len, &timer) == -1) {
-        build_error_response(write_buffer, "ERR invalid argument for EX");
         return 0;
       }
       break;
@@ -239,14 +233,12 @@ process_set_options(buffer_t* write_buffer, resp_data_t* resp_data, node_t* node
     case SET_PX:
       time_now = get_time_ms();
       if(parse_int_bytes(timer_bytes, timer_butes_len, &timer) == -1) {
-        build_error_response(write_buffer, "ERR invalid argument for PX");
         return 0;
       }
       break;
 
     case UNKONWN_OPTION:
     default:
-      build_error_response(write_buffer, "ERR invalid option for SET");
       return 0;
   }
 
