@@ -11,4 +11,5 @@ redis_command_e lookup_redis_command(uint8_t* argv0, size_t argv0_len);
 redis_cmd_set_options_e lookup_set_option(uint8_t* argv_i, size_t argv_i_len);
 long long get_time_ms();
 long get_time_sec();
+
 #endif

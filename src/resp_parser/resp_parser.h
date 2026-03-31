@@ -6,18 +6,9 @@
 
 #include "../config.h"
 
+/*  Forward declaration */
 typedef struct connection_t connection_t;
-/*  Forward declaration
- * When we have circular includes the compiler gets
- * stuck in an infinite loop even with header guards as
- * it can't figure out when file to include first.
- * In these case we use Forward declaration.
- * In connection.h we have declaration typedef struct connection_t {.....} connection_t;
- * Why this happens
- * The "Tag" Issue: In C, struct MyStruct and the typedef MyStruct are technically different things.
- * The Missing Link: If you just say typedef struct resp_data_t resp_data_t;, the compiler says: "Okay, I'll remember that name."
- * The Conflict: If you use an "anonymous" struct (one without a name after the word struct), you cannot forward declare it effectively because there is no "tag" for the compiler to refer back to later.
-  */
+
 typedef enum {
   RESP_SIMPLE_STRING = '+',
   RESP_ERROR = '-',
