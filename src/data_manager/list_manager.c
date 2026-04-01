@@ -1,4 +1,3 @@
-// TODO: Support list resizing
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -280,3 +279,68 @@ add_element_to_list(linked_list_t* linked_list, char* value, size_t value_len, i
 }
 
 // Implement getting elements from the list
+// When return value is NULL send empty array *0\r\n
+list_node_t*
+get_list_elements(linked_list_container_t* list_container, char* key, size_t key_len, int start_index, int end_index, size_t* span) {
+  if(list_container == NULL) {
+    return NULL;
+  }
+
+  linked_list_t** linked_lists = list_container->linked_lists;
+  linked_list_t* linked_list = NULL;
+  for(size_t i = 0; i < list_container->length; i++) {
+    if(linked_lists[i]->key_len == key_len &&
+      strncmp(linked_lists[i]->key, key, key_len) == 0) {
+      linked_list = linked_lists[i];
+      break;
+    }
+  }
+
+  if(linked_list == NULL || linked_list->length == 0) {
+    return NULL;
+  }
+
+  // How LRANGE operates:
+  // * When start_index is negative and goes beyond zero, it
+  // sets start_index to zero. end_index that is negative must never go beyond zero. (This applies to -ve indices)
+  // * When end_index is greater than length, the index is set to the last element. start_index should never
+  // go beyond length - 1. (This applies to +ve in indices)
+  // * end_index must always be greater than start_index (in case of negative indices, apply this rule after converting to +ve indices)
+  if(end_index > (int)(linked_list->length - 1)) {
+    printf("%zu list length\n", linked_list->length);
+    end_index = linked_list->length - 1;
+  }
+
+  if(start_index > (int)(linked_list->length - 1)) {
+    return NULL;
+  }
+
+  // Convert -ve start_index to +ve equivalent
+  if(start_index < 0) {
+    start_index += (int)linked_list->length;
+    if(start_index < 0) {
+      start_index = 0;
+    }
+  }
+
+  // Convert -ve end_index to +ve equivalent
+  if(end_index < 0) {
+    end_index += (int)linked_list->length;
+    if(end_index < 0) {
+      return NULL;
+    }
+  }
+
+  if(start_index > end_index) {
+    return NULL;
+  }
+
+  *span = end_index - start_index;
+
+  list_node_t* node = linked_list->head;
+  for(size_t i = 0; i < start_index; i++) {
+    node = node->next;
+  }
+
+  return node;
+}
