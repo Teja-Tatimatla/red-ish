@@ -2,11 +2,14 @@
 #define RESP_RESPONSE_BUILDER_UTILS_H
 
 #include "../buffer/buffer.h"
+#include "../data_manager/list_manager.h"
 
 void build_error_response(buffer_t* write_buffer, char* err_txt);
 void build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len);
 int build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_len);
-int build_null_bulk_string_response(buffer_t* write_buffer);
 int build_integer_response(buffer_t* write_buffer, int integer);
+int build_empty_array(buffer_t* write_buffer);
+int build_null_bulk_string_response(buffer_t* write_buffer);
 
+int build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_t span);
 #endif

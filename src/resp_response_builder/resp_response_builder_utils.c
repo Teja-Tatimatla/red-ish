@@ -1,9 +1,11 @@
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
 #include "resp_response_builder_utils.h"
+#include "../data_manager/list_manager.h"
 
 /* Build simple string +TEXT\r\n */
 void
@@ -78,6 +80,17 @@ build_integer_response(buffer_t* write_buffer, int integer) {
   return 1;
 }
 
+/* Build empty array *0\r\n */
+int
+build_empty_array(buffer_t* write_buffer) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+
+  // TODO: Check buffer capacity before writing to it
+  memcpy(buffer, "*0\r\n", 4);
+  write_buffer->length = 4;
+  return 1;
+}
+
 /* Build null bulk string $-1\r\n */
 int
 build_null_bulk_string_response(buffer_t* write_buffer) {
@@ -87,4 +100,44 @@ build_null_bulk_string_response(buffer_t* write_buffer) {
   memcpy(buffer, "$-1\r\n", 5);
   write_buffer->length = 5;
   return 1;
+}
+
+// ****** Command specific responses ******
+/* Build array response *2\r\n$5\r\nhello\r\n$5\r\nworld\r\n */
+// Note: To build empty array set node = NULL, span = -1;
+int
+build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_t span) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+  char header[64];
+  int header_len = snprintf(header, sizeof(header), "*%zu\r\n", span + 1);
+  if(header_len < 0) {
+    return 0;
+  }
+
+  // TODO: Check buffer capacity before writing to it
+  memcpy(buffer, header, (size_t)header_len);
+
+
+  list_node_t* curr = node;
+  size_t cursor_copy = write_buffer->cursor;
+  write_buffer->cursor += header_len;
+  // keeping track of buffer length
+  size_t buffer_len = header_len;
+
+  for(size_t i = 0; i <= span; i++) {
+    if(build_bulk_string_response(write_buffer, (uint8_t *)curr->value, curr->value_len) == 0) {
+      return 0;
+    }
+    // build_bulk_string_response() sets the buffer length to the number of bytes it has written
+    // Move the cursor so that build_bulk_string_response() writes to the correct location
+    write_buffer->cursor += write_buffer->length;
+    buffer_len += write_buffer->length;
+    curr = curr->next;
+  }
+
+  // Restore actual cursor and length
+  write_buffer->cursor = cursor_copy;
+  write_buffer->length = buffer_len;
+  return 1;
+
 }

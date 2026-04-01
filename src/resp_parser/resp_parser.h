@@ -23,7 +23,8 @@ typedef enum {
   REDIS_CMD_ECHO,
   REDIS_CMD_SET,
   REDIS_CMD_GET,
-  REDIS_CMD_RPUSH
+  REDIS_CMD_RPUSH,
+  REDIS_CMD_LRANGE
 } redis_command_e;
 
 typedef enum {
