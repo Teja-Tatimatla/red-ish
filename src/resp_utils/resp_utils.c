@@ -123,6 +123,10 @@ lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
     return REDIS_CMD_SET;
   }
 
+  if(command_equals(argv0, argv0_len, "RPUSH") != -1) {
+    return REDIS_CMD_RPUSH;
+  }
+
   return REDIS_CMD_UNKNOWN;
 }
 

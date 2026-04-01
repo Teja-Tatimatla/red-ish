@@ -5,19 +5,19 @@
 #include <string.h>
 #include <errno.h>
 
-#include "store_manager.h"
+#include "hash_map_manager.h"
 #include "../config.h"
 #include "../resp_utils/resp_utils.h"
 
 static unsigned long djb2_hash_func(unsigned char *str, size_t str_len);
-void destroy_node(node_t* node);
-static int process_set_options(resp_data_t* resp_data, node_t* node);
-static int get_store_check_timer(node_t* node);
-static void delete_node(node_t** store, node_t* node, size_t index, int is_external_chain);
+void destroy_node(map_node_t* node);
+static int process_set_options(resp_data_t* resp_data, map_node_t* node);
+static int get_store_check_timer(map_node_t* node);
+static void delete_node(map_node_t** store, map_node_t* node, size_t index, int is_external_chain);
 
-node_t**
+map_node_t**
 init_hash_map() {
-  node_t** store = (node_t**)malloc(MAX_HASH_MAP_LENGTH * sizeof(*store));
+  map_node_t** store = (map_node_t**)malloc(MAX_HASH_MAP_LENGTH * sizeof(*store));
   if(store == NULL) {
     printf("Failed to initialize hash map: %s\n", strerror(errno));
     return NULL;
@@ -31,15 +31,15 @@ init_hash_map() {
 }
 
 void
-destroy_hash_map(node_t** store) {
+destroy_hash_map(map_node_t** store) {
   if(store == NULL) {
     return;
   }
 
   for(size_t i = 0; i < MAX_HASH_MAP_LENGTH; i++) {
-    node_t* curr = store[i];
+    map_node_t* curr = store[i];
     while(curr != NULL) {
-      node_t* next = curr->next;
+      map_node_t* next = curr->next;
       destroy_node(curr);
       curr = next;
     }
@@ -49,7 +49,7 @@ destroy_hash_map(node_t** store) {
 }
 
 void
-destroy_node(node_t* node) {
+destroy_node(map_node_t* node) {
   if(node == NULL) {
     return;
   }
@@ -60,9 +60,9 @@ destroy_node(node_t* node) {
   return;
 }
 
-static node_t*
+static map_node_t*
 init_node() {
-  node_t* node = (node_t *)malloc(sizeof(*node));
+  map_node_t* node = (map_node_t *)malloc(sizeof(*node));
   if(node == NULL) {
     printf("Error while creating a hash node: %s\n", strerror(errno));
     return NULL;
@@ -76,7 +76,7 @@ init_node() {
 }
 
 int
-set_store(resp_data_t* resp_data, node_t** store) {
+set_map(resp_data_t* resp_data, map_node_t** store) {
   if(resp_data == NULL || store == NULL) {
     printf("Invalid args for set_store\n");
     return -1;
@@ -98,7 +98,7 @@ set_store(resp_data_t* resp_data, node_t** store) {
 
   // Index is unoccupied
   if(store[index] == NULL) {
-    node_t* node = init_node();
+    map_node_t* node = init_node();
     if(node == NULL) {
       return -1;
     }
@@ -137,7 +137,7 @@ set_store(resp_data_t* resp_data, node_t** store) {
   }
 
   // Collision
-  node_t* curr = store[index];
+  map_node_t* curr = store[index];
   while(curr != NULL) {
     // If key exists, update the value
     if(curr->key_len == key_len && strncmp(curr->key, (char *)key, key_len) == 0) {
@@ -171,7 +171,7 @@ set_store(resp_data_t* resp_data, node_t** store) {
   }
 
   // Key deosn't exist, add a node to the tail
-  node_t* node = init_node();
+  map_node_t* node = init_node();
   if(node == NULL) {
     return -1;
   }
@@ -212,7 +212,7 @@ set_store(resp_data_t* resp_data, node_t** store) {
 
 // Re-think this function, try to avoid build_error_respponse() here for design consistency
 static int
-process_set_options(resp_data_t* resp_data, node_t* node) {
+process_set_options(resp_data_t* resp_data, map_node_t* node) {
   long long time_now;
   int timer;
   uint8_t* cmd = resp_data->argv[3];
@@ -247,8 +247,8 @@ process_set_options(resp_data_t* resp_data, node_t* node) {
 }
 
 // TODO: Rewrite
-node_t*
-get_store(char* key, size_t key_len, node_t** store) {
+map_node_t*
+get_map(char* key, size_t key_len, map_node_t** store) {
   if(key == NULL || store == NULL) {
     printf("Invalid args for get_store\n");
     //Differentiate from missing key
@@ -262,7 +262,7 @@ get_store(char* key, size_t key_len, node_t** store) {
     return NULL;
   }
 
-  node_t* node = store[index];
+  map_node_t* node = store[index];
   if(node->key_len == key_len && strncmp(node->key, key, key_len) == 0) {
     if(get_store_check_timer(node) == 1) {
       delete_node(store, node, index, 0);
@@ -272,7 +272,7 @@ get_store(char* key, size_t key_len, node_t** store) {
   }
 
   // In case of collision
-  node_t* curr = node->next;
+  map_node_t* curr = node->next;
   while(curr != NULL) {
     if(curr->key_len == key_len && strncmp(curr->key, key, key_len) == 0) {
       if(get_store_check_timer(node) == 1) {
@@ -289,7 +289,7 @@ get_store(char* key, size_t key_len, node_t** store) {
 }
 
 static int
-get_store_check_timer(node_t* node) {
+get_store_check_timer(map_node_t* node) {
   if(node->option == NONE) {
     return 0;
   }
@@ -316,15 +316,15 @@ get_store_check_timer(node_t* node) {
 }
 
 static void
-delete_node(node_t** store, node_t* node, size_t index, int is_external_chain) {
+delete_node(map_node_t** store, map_node_t* node, size_t index, int is_external_chain) {
   if(is_external_chain == 0) {
     destroy_node(node);
     store[index] = NULL;
     return;
   }
 
-  node_t* prev = NULL;
-  node_t* curr = store[index];
+  map_node_t* prev = NULL;
+  map_node_t* curr = store[index];
   char* target_key = node->key;
   size_t target_key_len = node->key_len;
 
@@ -333,7 +333,7 @@ delete_node(node_t** store, node_t* node, size_t index, int is_external_chain) {
     curr = curr->next;
   }
 
-  node_t* next = curr->next;
+  map_node_t* next = curr->next;
   prev->next = next;
 
   destroy_node(curr);

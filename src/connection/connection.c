@@ -7,7 +7,8 @@
 #include "connection.h"
 #include "../buffer/buffer.h"
 #include "../resp_utils/resp_utils.h"
-#include "../store_manager/store_manager.h"
+#include "../data_manager/hash_map_manager.h"
+#include "../data_manager/list_manager.h"
 
 connection_t*
 init_connection(int fd) {
@@ -21,8 +22,13 @@ init_connection(int fd) {
   connection->read_buffer = init_buffer();
   connection->write_buffer = init_buffer();
   connection->resp_data = init_resp_data();
-  connection->store = init_hash_map();
-  if(connection->read_buffer == NULL || connection->write_buffer == NULL || connection->resp_data == NULL || connection->store == NULL) {
+  connection->hash_map_store = init_hash_map();
+  connection->list_container = init_linked_list_container();
+
+  if(connection->read_buffer == NULL || connection->write_buffer == NULL ||
+    connection->resp_data == NULL || connection->hash_map_store == NULL ||
+    connection->list_container == NULL
+  ) {
     printf("Failed to allocate memory for connection structure: %s\n", strerror(errno));
     destroy_connection(connection);
     return NULL;
@@ -41,7 +47,8 @@ destroy_connection(connection_t* connection) {
   destroy_buffer(connection->read_buffer);
   destroy_buffer(connection->write_buffer);
   destroy_resp_data(connection->resp_data);
-  destroy_hash_map(connection->store);
+  destroy_hash_map(connection->hash_map_store);
+  destroy_linked_list_container(connection->list_container);
   free(connection);
 
   return;

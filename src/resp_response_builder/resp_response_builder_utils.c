@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -11,6 +12,7 @@ build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len
   // 1(resp type) + text_len + 2(\r\c) + 1(\0)
   //*response_len = 1 + text_len + 2 + 1;
 
+  // TODO: Check buffer capacity before writing to it
   buffer[0] = '+';
   memcpy(buffer + 1, text, text_len);
   memcpy(buffer + 1 + text_len, "\r\n", 2);
@@ -29,6 +31,7 @@ build_error_response(buffer_t* write_buffer, char* err_txt) {
   // 1(resp type) + err_txt_len + 2(\r\c) + 1(\0)
   //*response_len = 1 + err_txt_len + 2 + 1;
 
+  // TODO: Check buffer capacity before writing to it
   buffer[0] = '-';
   memcpy(buffer + 1, err_txt, err_txt_len);
   memcpy(buffer + 1 + err_txt_len, "\r\n", 2);
@@ -50,6 +53,7 @@ build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_le
 
   // *response_len = header_len + text_len + 2 + 1;
 
+  // TODO: Check buffer capacity before writing to it
   memcpy(buffer, header, (size_t)header_len);
   memcpy(buffer + header_len, text, text_len);
   memcpy(buffer + header_len + text_len, "\r\n", 2);
@@ -59,11 +63,27 @@ build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_le
   return 1;
 }
 
+/* Build integer :int\r\n */
+int
+build_integer_response(buffer_t* write_buffer, int integer) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+  size_t buffer_capacity = write_buffer->capacity - write_buffer->cursor;
+
+  // TODO: Check buffer capacity before writing to it
+  int bytes_written = snprintf((char *)buffer, buffer_capacity, ":%d\r\n", integer);
+  if(bytes_written < 0) {
+    return 0;
+  }
+  write_buffer->length = bytes_written;
+  return 1;
+}
+
 /* Build null bulk string $-1\r\n */
 int
-build_null_bulk_string(buffer_t* write_buffer) {
+build_null_bulk_string_response(buffer_t* write_buffer) {
   uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
 
+  // TODO: Check buffer capacity before writing to it
   memcpy(buffer, "$-1\r\n", 5);
   write_buffer->length = 5;
   return 1;
