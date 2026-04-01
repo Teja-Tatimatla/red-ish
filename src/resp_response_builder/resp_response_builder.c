@@ -1,4 +1,4 @@
-//TODO: Handle node clean up when
+//TODO: check build_response return before proceeding
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,13 +8,15 @@
 #include "resp_response_builder.h"
 #include "resp_response_builder_utils.h"
 #include "../connection/connection.h"
-#include "../store_manager/store_manager.h"
+#include "../data_manager/hash_map_manager.h"
+#include "../data_manager/list_manager.h"
 
 static int respond_to_ping(buffer_t* write_buffer, resp_data_t* resp_data);
 static int respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data);
-static int respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store);
-static int respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store);
+static int respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store);
+static int respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store);
 static int respond_to_unknown_cmd(buffer_t* write_buffer);
+static int respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data);
 
 int
 build_resp_response(connection_t* connection) {
@@ -24,7 +26,8 @@ build_resp_response(connection_t* connection) {
 
   buffer_t* write_buffer = connection->write_buffer;
   resp_data_t* resp_data = connection->resp_data;
-  node_t** store = connection->store;
+  map_node_t** store = connection->hash_map_store;
+  linked_list_container_t* list_container = connection->list_container;
 
   switch(resp_data->cmd) {
     case REDIS_CMD_PING:
@@ -38,6 +41,9 @@ build_resp_response(connection_t* connection) {
 
     case REDIS_CMD_GET:
       return respond_to_get(write_buffer, resp_data, store);
+
+    case REDIS_CMD_RPUSH:
+      return respond_to_rpush(write_buffer, list_container, resp_data);
 
     case REDIS_CMD_UNKNOWN:
     default:
@@ -68,9 +74,9 @@ respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data) {
 }
 
 static int
-respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
+respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store) {
   if(resp_data->argc != 3 && resp_data->argc != 5) {
-    build_error_response(write_buffer, "ERR incorrect number of arguments for 'SET");
+    build_error_response(write_buffer, "ERR incorrect number of arguments for 'SET'");
     return 1;
   }
   /*
@@ -78,12 +84,12 @@ respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
    * it return 0 when set has invalid options.
    * it returns 1 on success.
    */
-  int set_store_status = set_store(resp_data, store);
+  int set_store_status = set_map(resp_data, store);
   if(set_store_status == -1) {
     build_error_response(write_buffer, "ERR could not set key");
     return 1;
   } else if(set_store_status == 0) {
-    build_error_response(write_buffer, "ERR invalid additional arguments for SET");
+    build_error_response(write_buffer, "ERR invalid additional arguments for 'SET'");
     return 1;
   }
 
@@ -92,21 +98,59 @@ respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
 }
 
 static int
-respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, node_t** store) {
+respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store) {
   if(resp_data->argc != 2) {
-    build_error_response(write_buffer, "ERR incorrect number of arguments for 'GET");
+    build_error_response(write_buffer, "ERR incorrect number of arguments for 'GET'");
     return 1;
   }
 
-  node_t* node;
+  map_node_t* node;
   uint8_t* key = resp_data->argv[1];
   size_t key_len = resp_data->argv_len[1];
-  if((node = get_store((char *)key, key_len, store)) == NULL) {
-    build_null_bulk_string(write_buffer);
+  if((node = get_map((char *)key, key_len, store)) == NULL) {
+    build_null_bulk_string_response(write_buffer);
     return 1;
   }
 
   build_bulk_string_response(write_buffer, (uint8_t *)node->value, node->value_len);
+  return 1;
+}
+
+static int
+respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data) {
+  if(resp_data->argc < 3) {
+    build_error_response(write_buffer, "ERR incorrect number of arguments for 'RPUSH'");
+    return 1;
+  }
+
+  uint8_t* key = resp_data->argv[1];
+  size_t key_len = resp_data->argv_len[1];
+
+  uint8_t* value = resp_data->argv[2];
+  size_t value_len = resp_data->argv_len[2];
+
+  linked_list_t* linked_list = add_element(list_container, (char *)key, key_len, (char *)value, value_len, 1);
+  if(linked_list == NULL) {
+    build_error_response(write_buffer, "ERR failed to add element(s) to list via 'RPUSH'");
+    return 1;
+  }
+
+  // Once we have the linked list via add_elemnt, we can directly append values
+  // without needing to find the list in the lists array
+  if(resp_data->argc >= 4) {
+    for(size_t i = 3; i < resp_data->argc; i++) {
+      uint8_t* value = resp_data->argv[i];
+      size_t value_len = resp_data->argv_len[i];
+
+      int add_element_to_list_status = add_element_to_list(linked_list, (char *)value, value_len, 1);
+      if(add_element_to_list_status == 0) {
+        build_error_response(write_buffer, "ERR failed to add element(s) to list via 'RPUSH'");
+        return 1;
+      }
+    }
+  }
+
+  build_integer_response(write_buffer, linked_list->length);
   return 1;
 }
 

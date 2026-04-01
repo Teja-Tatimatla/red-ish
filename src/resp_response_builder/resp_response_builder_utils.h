@@ -6,6 +6,7 @@
 void build_error_response(buffer_t* write_buffer, char* err_txt);
 void build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len);
 int build_bulk_string_response(buffer_t* write_buffer, uint8_t* text, size_t text_len);
-int build_null_bulk_string(buffer_t* write_buffer);
+int build_null_bulk_string_response(buffer_t* write_buffer);
+int build_integer_response(buffer_t* write_buffer, int integer);
 
 #endif

@@ -12,6 +12,3 @@ cmake -S . -B build
 ```cmd
 cmake --build build
 ```
-
-## TODO
-Streamline all interfaces to connection_t and let functions extract the field they need.
