@@ -16,7 +16,7 @@ static int respond_to_echo(buffer_t* write_buffer, resp_data_t* resp_data);
 static int respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store);
 static int respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** store);
 static int respond_to_unknown_cmd(buffer_t* write_buffer);
-static int respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data);
+static int respond_to_rpush_lpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data, int append);
 static int respond_to_lrange(buffer_t* write_buffer, resp_data_t* resp_data, linked_list_container_t* list_container);
 
 int
@@ -44,7 +44,10 @@ build_resp_response(connection_t* connection) {
       return respond_to_get(write_buffer, resp_data, store);
 
     case REDIS_CMD_RPUSH:
-      return respond_to_rpush(write_buffer, list_container, resp_data);
+      return respond_to_rpush_lpush(write_buffer, list_container, resp_data, 1);
+
+    case REDIS_CMD_LPUSH:
+      return respond_to_rpush_lpush(write_buffer, list_container, resp_data, 0);
 
     case REDIS_CMD_LRANGE:
       return respond_to_lrange(write_buffer, resp_data, list_container);
@@ -121,7 +124,7 @@ respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, map_node_t** stor
 }
 
 static int
-respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data) {
+respond_to_rpush_lpush(buffer_t* write_buffer, linked_list_container_t* list_container, resp_data_t* resp_data, int append) {
   if(resp_data->argc < 3) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'RPUSH'");
     return 1;
@@ -133,7 +136,7 @@ respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container
   uint8_t* value = resp_data->argv[2];
   size_t value_len = resp_data->argv_len[2];
 
-  linked_list_t* linked_list = add_element(list_container, (char *)key, key_len, (char *)value, value_len, 1);
+  linked_list_t* linked_list = add_element(list_container, (char *)key, key_len, (char *)value, value_len, append);
   if(linked_list == NULL) {
     build_error_response(write_buffer, "ERR failed to add element(s) to list via 'RPUSH'");
     return 1;
@@ -146,7 +149,7 @@ respond_to_rpush(buffer_t* write_buffer, linked_list_container_t* list_container
       uint8_t* value = resp_data->argv[i];
       size_t value_len = resp_data->argv_len[i];
 
-      int add_element_to_list_status = add_element_to_list(linked_list, (char *)value, value_len, 1);
+      int add_element_to_list_status = add_element_to_list(linked_list, (char *)value, value_len, append);
       if(add_element_to_list_status == 0) {
         build_error_response(write_buffer, "ERR failed to add element(s) to list via 'RPUSH'");
         return 1;

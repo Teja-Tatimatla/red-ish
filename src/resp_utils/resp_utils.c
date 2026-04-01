@@ -127,6 +127,10 @@ lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
     return REDIS_CMD_RPUSH;
   }
 
+  if(command_equals(argv0, argv0_len, "LPUSH") != -1) {
+    return REDIS_CMD_LPUSH;
+  }
+
   if(command_equals(argv0, argv0_len, "LRANGE") != -1) {
     return REDIS_CMD_LRANGE;
   }
