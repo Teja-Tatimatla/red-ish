@@ -3,6 +3,11 @@
 
 #include "../resp_parser/resp_parser.h"
 
+typedef struct {
+  const char *cmd_text;
+  redis_command_e cmd_enum;
+} redis_command_mapping_t;
+
 resp_data_t* init_resp_data();
 void destroy_resp_data(resp_data_t* resp_data);
 int find_crlf_index(uint8_t* buffer, size_t buffer_len, size_t* header_crlf_index);

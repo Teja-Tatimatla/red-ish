@@ -11,6 +11,19 @@
 static int command_equals(uint8_t* command_text, size_t command_len, char* expected_text);
 static uint8_t ascii_to_upper(uint8_t ch);
 
+static const redis_command_mapping_t command_table[] = {
+  {"PING",   REDIS_CMD_PING},
+  {"ECHO",   REDIS_CMD_ECHO},
+  {"GET",    REDIS_CMD_GET},
+  {"SET",    REDIS_CMD_SET},
+  {"RPUSH",  REDIS_CMD_RPUSH},
+  {"LPUSH",  REDIS_CMD_LPUSH},
+  {"LRANGE", REDIS_CMD_LRANGE},
+  {"LLEN",   REDIS_CMD_LLEN}
+};
+
+#define COMMANDS_TOTAL (sizeof(command_table)/sizeof(command_table[0]))
+
 resp_data_t*
 init_resp_data() {
   resp_data_t* parsed_data = (resp_data_t *)malloc(sizeof(*parsed_data));
@@ -104,35 +117,12 @@ parse_int_bytes(uint8_t *buffer, size_t text_len, int *out_value) {
   return 0;
 }
 
-// Supports only PING and ECHO for now
 redis_command_e
 lookup_redis_command(uint8_t* argv0, size_t argv0_len) {
-  if(command_equals(argv0, argv0_len, "PING") != -1) {
-    return REDIS_CMD_PING;
-  }
-
-  if(command_equals(argv0, argv0_len, "ECHO") != -1) {
-    return REDIS_CMD_ECHO;
-  }
-
-  if(command_equals(argv0, argv0_len, "GET") != -1) {
-    return REDIS_CMD_GET;
-  }
-
-  if(command_equals(argv0, argv0_len, "SET") != -1) {
-    return REDIS_CMD_SET;
-  }
-
-  if(command_equals(argv0, argv0_len, "RPUSH") != -1) {
-    return REDIS_CMD_RPUSH;
-  }
-
-  if(command_equals(argv0, argv0_len, "LPUSH") != -1) {
-    return REDIS_CMD_LPUSH;
-  }
-
-  if(command_equals(argv0, argv0_len, "LRANGE") != -1) {
-    return REDIS_CMD_LRANGE;
+  for(size_t i = 0; i < COMMANDS_TOTAL; i++) {
+    if(command_equals(argv0, argv0_len, (char *)command_table[i].cmd_text) != -1) {
+      return command_table[i].cmd_enum;
+    }
   }
 
   return REDIS_CMD_UNKNOWN;
