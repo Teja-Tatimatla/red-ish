@@ -104,7 +104,7 @@ build_null_bulk_string_response(buffer_t* write_buffer) {
 
 // ****** Command specific responses ******
 /* Build array response *2\r\n$5\r\nhello\r\n$5\r\nworld\r\n */
-// Note: To build empty array set node = NULL, span = -1;
+// Move this to generic array builder
 int
 build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_t span) {
   uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
@@ -117,13 +117,12 @@ build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_
   // TODO: Check buffer capacity before writing to it
   memcpy(buffer, header, (size_t)header_len);
 
-
-  list_node_t* curr = node;
   size_t cursor_copy = write_buffer->cursor;
   write_buffer->cursor += header_len;
   // keeping track of buffer length
   size_t buffer_len = header_len;
 
+  list_node_t* curr = node;
   for(size_t i = 0; i <= span; i++) {
     if(build_bulk_string_response(write_buffer, (uint8_t *)curr->value, curr->value_len) == 0) {
       return 0;
@@ -139,5 +138,50 @@ build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_
   write_buffer->cursor = cursor_copy;
   write_buffer->length = buffer_len;
   return 1;
+}
 
+// TODO: Write a generic array bulder instead of writing command specific array builders
+int
+build_array_response_for_lpop(buffer_t* write_buffer, linked_list_t* linked_list, int elements_to_remove) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+  size_t cursor_copy = write_buffer->cursor;
+  size_t buffer_len;
+
+  char header[64];
+  int header_len = snprintf(header, sizeof(header), "*%d\r\n", elements_to_remove);
+  if(header_len < 0) {
+    return 0;
+  }
+
+  memcpy(buffer, header, header_len);
+  write_buffer->cursor += header_len;
+  buffer_len = header_len;
+
+  list_node_t* curr = linked_list->head;
+  for(int i = 0; i < elements_to_remove && curr != NULL; i++) {
+    list_node_t* next = curr->next;
+    if(build_bulk_string_response(write_buffer, (uint8_t *)curr->value, curr->value_len) == 0) {
+      return 0;
+    }
+    write_buffer->cursor += write_buffer->length;
+    buffer_len += write_buffer->length;
+
+    destroy_list_node(curr);
+    curr = next;
+    linked_list->length -= 1;
+  }
+
+  linked_list->head = curr;
+
+  if(curr == NULL) {
+    linked_list->tail = NULL;
+    linked_list->length = 0;
+  } else {
+   linked_list->head->prev = NULL;
+  }
+
+  write_buffer->cursor = cursor_copy;
+  write_buffer->length = buffer_len;
+
+  return 1;
 }

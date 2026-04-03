@@ -184,15 +184,16 @@ add_element(linked_list_container_t* list_container, char* key, size_t key_len, 
       return NULL;
     }
 
+    // Rewrite, awkward and cluttered
     if(append == 1) {
-      if(linked_list->tail == NULL) {
-        linked_list->head->next = new_node;
-        new_node->prev = linked_list->head;
+      // Case when list has zero elements
+      if(linked_list->length == 0) {
+        linked_list->head = new_node;
         linked_list->tail = new_node;
-
         linked_list->length += 1;
         return linked_list;
       }
+
       new_node->prev = linked_list->tail;
       linked_list->tail->next = new_node;
       linked_list->tail = new_node;
@@ -200,6 +201,13 @@ add_element(linked_list_container_t* list_container, char* key, size_t key_len, 
       linked_list->length += 1;
       return linked_list;
     } else {
+      // Case when list has zero elements
+      if(linked_list->length == 0) {
+        linked_list->head = new_node;
+        linked_list->length += 1;
+        return linked_list;
+      }
+
       new_node->next = linked_list->head;
       linked_list->head->prev = new_node;
       linked_list->head = new_node;
@@ -234,8 +242,8 @@ add_element(linked_list_container_t* list_container, char* key, size_t key_len, 
     return NULL;
   }
 
-
   linked_list->head = first_node;
+  linked_list->tail = first_node;
   linked_list->length += 1;
 
   return linked_list;

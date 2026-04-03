@@ -12,14 +12,15 @@ static int command_equals(uint8_t* command_text, size_t command_len, char* expec
 static uint8_t ascii_to_upper(uint8_t ch);
 
 static const redis_command_mapping_t command_table[] = {
-  {"PING",   REDIS_CMD_PING},
-  {"ECHO",   REDIS_CMD_ECHO},
-  {"GET",    REDIS_CMD_GET},
-  {"SET",    REDIS_CMD_SET},
-  {"RPUSH",  REDIS_CMD_RPUSH},
-  {"LPUSH",  REDIS_CMD_LPUSH},
-  {"LRANGE", REDIS_CMD_LRANGE},
-  {"LLEN",   REDIS_CMD_LLEN}
+  {"PING",    REDIS_CMD_PING},
+  {"ECHO",    REDIS_CMD_ECHO},
+  {"GET",     REDIS_CMD_GET},
+  {"SET",     REDIS_CMD_SET},
+  {"RPUSH",   REDIS_CMD_RPUSH},
+  {"LPUSH",   REDIS_CMD_LPUSH},
+  {"LRANGE",  REDIS_CMD_LRANGE},
+  {"LLEN",    REDIS_CMD_LLEN},
+  {"LPOP",    REDIS_CMD_LPOP}
 };
 
 #define COMMANDS_TOTAL (sizeof(command_table)/sizeof(command_table[0]))

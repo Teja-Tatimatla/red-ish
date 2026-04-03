@@ -27,6 +27,7 @@ typedef enum {
   REDIS_CMD_LPUSH,
   REDIS_CMD_LRANGE,
   REDIS_CMD_LLEN,
+  REDIS_CMD_LPOP
 } redis_command_e;
 
 typedef enum {
