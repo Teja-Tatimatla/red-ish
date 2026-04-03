@@ -12,4 +12,5 @@ int build_empty_array(buffer_t* write_buffer);
 int build_null_bulk_string_response(buffer_t* write_buffer);
 
 int build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_t span);
+int build_array_response_for_lpop(buffer_t* write_buffer, linked_list_t* linked_list, int elements_to_remove);
 #endif

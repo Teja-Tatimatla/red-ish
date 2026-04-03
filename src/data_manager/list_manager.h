@@ -30,6 +30,7 @@ linked_list_container_t* init_linked_list_container();
 void destroy_linked_list_container(linked_list_container_t* list_container);
 linked_list_t* init_linked_list(char* key, size_t key_len);
 list_node_t* init_list_node(char* value, size_t value_len);
+void destroy_list_node(list_node_t* list_node);
 linked_list_t* add_element(linked_list_container_t* list_container, char* key, size_t key_len, char* value, size_t value_len, int append);
 int add_element_to_list(linked_list_t* linked_list, char* value, size_t value_len, int append);
 list_node_t* get_list_elements(linked_list_container_t* list_container, char* key, size_t key_len, int start_index, int end_index, size_t* span);
