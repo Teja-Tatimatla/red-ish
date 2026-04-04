@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <limits.h>
 #include <stdlib.h>
-#include <sys/time.h>
+#include <time.h>
 #include <sys/types.h>
 
 #include "resp_utils.h"
@@ -173,15 +173,16 @@ ascii_to_upper(uint8_t ch) {
 
 long long
 get_time_ms() {
-  struct timeval tv;
-  gettimeofday(&tv, NULL);
-  // milliseconds + microseconds
-  return (long long)tv.tv_sec * 1000 + (tv.tv_usec / 1000);
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+
+  return (long long)ts.tv_sec * 1000LL + (long long)(ts.tv_nsec / 1000000LL);
 }
 
 long
 get_time_sec() {
-  struct timeval tv;
-  gettimeofday(&tv, NULL);
-  return (long)tv.tv_sec;
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+
+  return (long)ts.tv_sec;
 }
