@@ -210,7 +210,6 @@ set_map(resp_data_t* resp_data, map_node_t** store) {
   return 1;
 }
 
-// Re-think this function, try to avoid build_error_respponse() here for design consistency
 static int
 process_set_options(resp_data_t* resp_data, map_node_t* node) {
   long long time_now;
