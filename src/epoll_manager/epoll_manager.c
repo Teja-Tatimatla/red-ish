@@ -14,6 +14,9 @@
 #include "../client_handler/client_handler.h"
 #include "../resp_parser/resp_parser.h"
 #include "../resp_response_builder/resp_response_builder.h"
+#include "../store/store.h"
+#include "../data_manager/hash_map_manager.h"
+#include "../data_manager/list_manager.h"
 
 int
 epoll_manager() {
@@ -233,5 +236,7 @@ epoll_manager() {
 
   close(server_fd);
   close(epoll_fd);
+  destroy_hash_map(store.hash_map_store);
+  destroy_linked_list_container(store.list_container);
   return 0;
 }

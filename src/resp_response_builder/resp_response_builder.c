@@ -8,6 +8,7 @@
 #include "resp_response_builder.h"
 #include "resp_response_builder_utils.h"
 #include "../connection/connection.h"
+#include "../store/store.h"
 #include "../data_manager/hash_map_manager.h"
 #include "../data_manager/list_manager.h"
 
@@ -276,8 +277,8 @@ build_resp_response(connection_t* connection) {
 
   buffer_t* write_buffer = connection->write_buffer;
   resp_data_t* resp_data = connection->resp_data;
-  map_node_t** store = connection->hash_map_store;
-  linked_list_container_t* list_container = connection->list_container;
+  map_node_t** hash_map = store.hash_map_store;
+  linked_list_container_t* list_container = store.list_container;
 
   switch(resp_data->cmd) {
     case REDIS_CMD_PING:
@@ -287,10 +288,10 @@ build_resp_response(connection_t* connection) {
       return respond_to_echo(write_buffer, resp_data);
 
     case REDIS_CMD_SET:
-      return respond_to_set(write_buffer, resp_data, store);
+      return respond_to_set(write_buffer, resp_data, hash_map);
 
     case REDIS_CMD_GET:
-      return respond_to_get(write_buffer, resp_data, store);
+      return respond_to_get(write_buffer, resp_data, hash_map);
 
     case REDIS_CMD_RPUSH:
       return respond_to_rpush_lpush(write_buffer, list_container, resp_data, 1);
