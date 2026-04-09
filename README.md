@@ -12,3 +12,6 @@ cmake -S . -B build
 ```cmd
 cmake --build build
 ```
+
+## TODO
+- check build_response() return in cmd_handlers before proceeding

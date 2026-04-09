@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "../config.h"
+#include "../cmd_handler/set_get/set_get.h"
 
 /*  Forward declaration */
 typedef struct connection_t connection_t;
@@ -27,15 +28,19 @@ typedef enum {
   REDIS_CMD_LPUSH,
   REDIS_CMD_LRANGE,
   REDIS_CMD_LLEN,
-  REDIS_CMD_LPOP
+  REDIS_CMD_LPOP,
+  REDIS_CMD_BLPOP,
+  REDIS_CMD_BRPOP
 } redis_command_e;
 
+/*
 typedef enum {
   UNKONWN_OPTION,
   NONE,
   SET_PX,
   SET_EX
 } redis_cmd_set_options_e;
+*/
 
 typedef struct resp_data_t {
   redis_command_e cmd;

@@ -1,14 +1,23 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+typedef enum value_structure_e{
+  SIMPLE,
+  TIMER
+} value_structure_e;
+
+
 #define PORT 6379
 #define BACKLOG 10
 #define BUFFER_CAPACITY 4096
 #define MAX_EVENTS_PER_LOOP 3000
 #define MAX_CONNECTION 100000
 #define MAX_RESP_ARGUMENTS 16
-#define MAX_HASH_MAP_LENGTH 128
+#define MAX_HASH_MAP_LENGTH 256 // Remove
+#define INITIAL_HASH_MAP_CAPACITY 8
 #define HASH_MASK (MAX_HASH_MAP_LENGTH - 1)
 #define INITIAL_NUMBER_OF_LISTS 4
-
+#define MAX_BLOCKED_ON_LISTS 20
+#define MAX_BLOCKING_CMD_LENGTH 256
+#define INITIAL_CLIENT_WAITING_LIST 4
 #endif
