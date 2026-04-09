@@ -8,6 +8,7 @@
 
 void destroy_list_node(list_node_t* list_node);
 void destroy_linked_list(linked_list_t* linked_list);
+void destroy_client_waiting_list_node(client_waiting_list_node_t* waiting_list_node);
 
 linked_list_container_t*
 init_linked_list_container() {
@@ -72,6 +73,10 @@ init_linked_list(char* key, size_t key_len) {
   linked_list->tail = NULL;
   linked_list->length = 0;
 
+  linked_list->client_waiting_list_head = NULL;
+  linked_list->client_waiting_list_tail = NULL;
+  linked_list->waiting_clients_len = 0;
+
   return linked_list;
 }
 
@@ -85,11 +90,18 @@ destroy_linked_list(linked_list_t* linked_list) {
     free(linked_list->key);
   }
 
-  list_node_t* curr = linked_list->head;
-  while(curr != NULL) {
-    list_node_t* next = curr->next;
-    destroy_list_node(curr);
-    curr = next;
+  list_node_t* curr_list_node = linked_list->head;
+  while(curr_list_node != NULL) {
+    list_node_t* next = curr_list_node->next;
+    destroy_list_node(curr_list_node);
+    curr_list_node = next;
+  }
+
+  client_waiting_list_node_t* curr_waiting_list_node = linked_list->client_waiting_list_head;
+  while(curr_waiting_list_node != NULL) {
+    client_waiting_list_node_t* next = curr_waiting_list_node->next;
+    destroy_client_waiting_list_node(curr_waiting_list_node);
+    curr_waiting_list_node = next;
   }
 
   free(linked_list);
@@ -130,6 +142,35 @@ destroy_list_node(list_node_t* list_node) {
   }
 
   free(list_node);
+  return;
+}
+
+client_waiting_list_node_t*
+init_client_waiting_list(connection_t* client) {
+  client_waiting_list_node_t* waiting_list_node = (client_waiting_list_node_t *)malloc(sizeof(*waiting_list_node));
+  if(waiting_list_node == NULL) {
+    printf("Failed to allocate memory for clinet waiting list node: %s\n", strerror(errno));
+    return NULL;
+  }
+
+  waiting_list_node->client = client;
+  waiting_list_node->next = NULL;
+  waiting_list_node->prev = NULL;
+  return waiting_list_node;
+}
+
+void
+destroy_client_waiting_list_node(client_waiting_list_node_t* waiting_list_node) {
+  if(waiting_list_node == NULL) {
+    return;
+  }
+
+  if(waiting_list_node->client != NULL) {
+    free(waiting_list_node->client);
+  }
+
+  free(waiting_list_node);
+  return;
 }
 
 int

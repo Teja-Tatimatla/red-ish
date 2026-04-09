@@ -7,6 +7,7 @@
 #include <sys/types.h>
 
 #include "resp_utils.h"
+#include "../cmd_handler/set_get/set_get.h"
 
 static int command_equals(uint8_t* command_text, size_t command_len, char* expected_text);
 static uint8_t ascii_to_upper(uint8_t ch);

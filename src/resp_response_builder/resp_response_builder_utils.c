@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 #include "resp_response_builder_utils.h"
-#include "../data_manager/list_manager.h"
+#include "../data_structures/list_manager.h"
 
 /* Build simple string +TEXT\r\n */
 void

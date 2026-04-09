@@ -1,0 +1,5 @@
+#ifndef BLPOP_RLPOP_WAIT_HANDLER_H
+#define BLPOP_RLPOP_WAIT_HANDLER_H
+
+
+#endif
