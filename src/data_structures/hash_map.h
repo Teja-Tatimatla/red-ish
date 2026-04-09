@@ -14,6 +14,7 @@ typedef struct map_node_t {
   size_t value_len;
   value_structure_e value_struct;
   struct map_node_t* next;
+  unsigned long hash;
 } map_node_t;
 
 typedef unsigned long (*hash_fn_t)(const void* key, size_t key_len);
@@ -46,7 +47,7 @@ void destroy_hash_map(hash_map_container_t* map_container);
 int set_map(hash_map_container_t* map_container,
             const void* key, size_t key_len, const void* value,
             size_t value_len, value_structure_e value_struct);
-map_node_t* get_map(hash_map_container_t* map_container, const void* key, size_t key_len, size_t* index);
-void delete_node(hash_map_container_t* map_container, size_t index, const void* key, size_t key_len);
+map_node_t* get_map(hash_map_container_t* map_container, const void* key, size_t key_len);
+void delete_node(hash_map_container_t* map_container, map_node_t* node, const void* key, size_t key_len);
 void destroy_node(const map_operations_t* map_ops, map_node_t* node);
 #endif

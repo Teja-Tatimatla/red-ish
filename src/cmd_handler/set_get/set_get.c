@@ -62,8 +62,7 @@ respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, hash_map_containe
 
   uint8_t* key = resp_data->argv[1];
   size_t key_len = resp_data->argv_len[1];
-  size_t index;
-  map_node_t* node = get_map(map_container, key, key_len, &index);
+  map_node_t* node = get_map(map_container, key, key_len);
 
   if(node == NULL) {
     build_null_bulk_string_response(write_buffer);
@@ -77,14 +76,13 @@ respond_to_get(buffer_t* write_buffer, resp_data_t* resp_data, hash_map_containe
 
   set_value_with_options_t* value_struct = (set_value_with_options_t *)node->value;
   if(check_timeout(value_struct)) {
-    delete_node(map_container, index, key, key_len);
+    delete_node(map_container, node, key, key_len);
     build_null_bulk_string_response(write_buffer);
     return 1;
   }
 
   build_bulk_string_response(write_buffer, (uint8_t *)value_struct->value, value_struct->value_len);
   return 1;
-
 }
 
 set_value_with_options_t*
