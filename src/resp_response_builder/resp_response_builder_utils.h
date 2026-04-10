@@ -2,7 +2,7 @@
 #define RESP_RESPONSE_BUILDER_UTILS_H
 
 #include "../buffer/buffer.h"
-#include "../data_structures/list_manager.h"
+#include "../data_structures/linked_list.h"
 
 void build_error_response(buffer_t* write_buffer, char* err_txt);
 void build_simple_string_response(buffer_t* write_buffer, char* text, size_t text_len);

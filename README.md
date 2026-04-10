@@ -15,3 +15,4 @@ cmake --build build
 
 ## TODO
 - check build_response() return in cmd_handlers before proceeding
+- Make the linked list generic

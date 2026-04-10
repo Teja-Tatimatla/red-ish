@@ -16,7 +16,7 @@
 #include "../resp_response_builder/resp_response_builder.h"
 #include "../store/store.h"
 #include "../data_structures/hash_map.h"
-#include "../data_structures/list_manager.h"
+#include "../data_structures/linked_list.h"
 
 int
 epoll_manager() {
@@ -237,6 +237,6 @@ epoll_manager() {
   close(server_fd);
   close(epoll_fd);
   destroy_hash_map(store.map_container);
-  destroy_linked_list_container(store.list_container);
+  destroy_hash_map(store.list_container);
   return 0;
 }

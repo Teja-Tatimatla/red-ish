@@ -2,12 +2,11 @@
 #define CONNECTION_H
 
 #include <stdint.h>
-#include <stdbool.h>
 
-#include "../buffer/buffer.h"
-#include "../resp_parser/resp_parser.h"
-#include "../data_structures/list_manager.h"
 #include "../config.h"
+#include "../buffer/buffer.h"
+#include "../data_structures/hash_map.h"
+#include "../resp_parser/resp_parser.h"
 
 typedef struct resp_data_t resp_data_t;
 
@@ -15,10 +14,9 @@ typedef struct {
   redis_command_e cmd;
   uint8_t* clinet_blocking_resp_req;
   size_t req_len;
-  bool is_blocked;
-  linked_list_t* blocked_on_lists[MAX_BLOCKED_ON_LISTS];
-  size_t list_len;
-  long time_out;
+  int is_blocked;
+  hash_map_container_t* waiting_on_list;
+  unsigned long timer;
 } connection_state;
 
 typedef struct connection_t {

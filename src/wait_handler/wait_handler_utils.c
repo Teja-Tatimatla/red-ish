@@ -22,9 +22,9 @@ init_connection_state(connection_state* connection_state) {
 
   connection_state->is_blocked = false;
   for(size_t i = 0; i < MAX_BLOCKED_ON_LISTS; i++) {
-    connection_state->blocked_on_lists[i] = NULL;
+    //connection_state->blocked_on_lists[i] = NULL;
   }
-  connection_state->list_len = 0;
+  //connection_state->list_len = 0;
   connection_state->cmd = REDIS_CMD_UNKNOWN;
 
   return 1;

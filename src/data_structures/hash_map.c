@@ -146,7 +146,7 @@ resize_and_rehash(hash_map_container_t* map_container) {
   return 1;
 }
 
-int // TODO: Check for capacity and re-hash
+int
 set_map(hash_map_container_t* map_container, const void* key, size_t key_len,
         const void* value, size_t value_len, value_structure_e value_struct) {
   if(map_container == NULL || key == NULL || value == NULL) {
