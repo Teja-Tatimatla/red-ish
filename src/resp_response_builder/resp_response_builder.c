@@ -6,7 +6,7 @@
 #include "../connection/connection.h"
 #include "../store/store.h"
 #include "../data_structures/hash_map.h"
-#include "../data_structures/list_manager.h"
+#include "../data_structures/linked_list.h"
 
 #include "../cmd_handler/ping/ping.h"
 #include "../cmd_handler/echo/echo.h"
@@ -27,7 +27,7 @@ build_resp_response(connection_t* connection) {
   buffer_t* write_buffer = connection->write_buffer;
   resp_data_t* resp_data = connection->resp_data;
   hash_map_container_t* map_container = store.map_container;
-  linked_list_container_t* list_container = store.list_container;
+  hash_map_container_t* list_container = store.list_container;
 
   switch(resp_data->cmd) {
     case REDIS_CMD_PING:

@@ -3,7 +3,8 @@
 
 typedef enum value_structure_e{
   SIMPLE,
-  TIMER
+  TIMER,
+  LINKED_LIST
 } value_structure_e;
 
 

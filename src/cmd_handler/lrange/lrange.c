@@ -6,7 +6,7 @@
 #include "../../resp_response_builder/resp_response_builder_utils.h"
 
 int
-respond_to_lrange(buffer_t* write_buffer, resp_data_t* resp_data, linked_list_container_t* list_container) {
+respond_to_lrange(buffer_t* write_buffer, resp_data_t* resp_data, hash_map_container_t* list_container) {
   if(resp_data->argc != 4) {
     build_error_response(write_buffer, "ERR incorrect number of arguments for 'LRANGE'");
     return 1;
@@ -35,14 +35,16 @@ respond_to_lrange(buffer_t* write_buffer, resp_data_t* resp_data, linked_list_co
 
 
   size_t span;
-  list_node_t* node = get_list_elements(list_container, (char *)key, key_len, start_index, end_index, &span);
-  if(node == NULL) {
+  map_node_t* node = get_map(list_container, key, key_len);
+  if(node == NULL || node->value == NULL) {
     build_empty_array(write_buffer);
     return 1;
   }
 
+  linked_list_t* linked_list = (linked_list_t *)node->value;
+  list_node_t* list_node = get_list_elements(linked_list, (char *)key, key_len, start_index, end_index, &span);
 
-  if(build_array_response_for_lrange(write_buffer, node, span) == 0) {
+  if(build_array_response_for_lrange(write_buffer, list_node, span) == 0) {
     build_error_response(write_buffer, "ERR 'LRANGE' failed");
     return 1;
   }
