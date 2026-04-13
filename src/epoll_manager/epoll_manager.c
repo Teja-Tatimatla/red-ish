@@ -145,10 +145,20 @@ epoll_manager() {
             return -1;
           }
 
+          /*
+           * If the client is blocked (from blpop, brpop, etc.,), continue, don't respond
+           * but keep draining the read buffer (because epoll is in edge trigger mode)
+           */
+          if(connection->connection_state.is_blocked) {
+            continue;
+          }
+
           if (resp_res_builder_status == 1) {
-            // Reset read buffer if it's reaching it's capacity
-            // Caveat - Handle case when network buffer sends pending data with new data "prevData\r\n*2\r\nnewData"
-            // Ideally behavior - Only reset the read buffer if it's at capacity
+            /*
+            * Reset read buffer if it's reaching it's capacity
+            * Caveat - Handle case when network buffer sends pending data with new data "prevData\r\n*2\r\nnewData"
+            * Ideally behavior - Only reset the read buffer if it's at capacity
+            */
             connection->read_buffer->cursor = 0;
 
             write_status = write_all(connection);

@@ -40,6 +40,7 @@ respond_to_blpop_brpop(connection_t* connection, resp_data_t* resp_data, hash_ma
 
     map_node_t* node = get_map(list_container, list_key, list_key_len);
     if(node == NULL) {
+      // If the list isn't present, create an empty list and wait on it
       linked_list_t* list = init_linked_list((char *)list_key, list_key_len);
       if(list == NULL) {
         build_error_response(connection->write_buffer, "ERR BLPOP failed");
@@ -82,11 +83,9 @@ respond_to_blpop_brpop(connection_t* connection, resp_data_t* resp_data, hash_ma
         return 0;
       }
 
-      // ************************* Continue Here after making linked_list generic *************************
-      if(add_element(wait_list[i]->client_wait_list, connection, 0, 1, 1)) {
-
+      if(add_element(wait_list[i]->client_wait_list, connection, 0, 1, 1) == 0) {
+        return 0;
       }
-
     }
   }
 
