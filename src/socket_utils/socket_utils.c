@@ -67,7 +67,13 @@ set_connection_non_blocking(int fd) {
         return -1;
     }
 
-    status = fcntl(fd, F_SETFD, flags | __O_CLOEXEC);
+    flags = fcntl(fd, F_GETFD, 0);
+    if(flags == -1) {
+        printf("failed to get fd flags: %s\n", strerror(errno));
+        return -1;
+    }
+
+    status = fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
     if(status == -1) {
         printf("Failed to set close on exec flag on fd: %s\n", strerror(errno));
         return -1;

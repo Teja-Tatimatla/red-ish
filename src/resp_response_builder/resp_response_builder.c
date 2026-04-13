@@ -15,6 +15,7 @@
 #include "../cmd_handler/lrange/lrange.h"
 #include "../cmd_handler/llen/llen.h"
 #include "../cmd_handler/lpop/lpop.h"
+#include "../cmd_handler/blpop_brpop/blpop_brpop.h"
 #include "../cmd_handler/unknown/unknown.h"
 #include "../store/store.h"
 
@@ -56,6 +57,12 @@ build_resp_response(connection_t* connection) {
 
     case REDIS_CMD_LPOP:
       return respond_to_lpop(write_buffer, resp_data, list_container);
+
+    case REDIS_CMD_BLPOP:
+      return respond_to_blpop_brpop(connection, resp_data, list_container, 0);
+
+    case REDIS_CMD_BRPOP:
+      return respond_to_blpop_brpop(connection, resp_data, list_container, 1);
 
     case REDIS_CMD_UNKNOWN:
     default:

@@ -21,7 +21,9 @@ static const redis_command_mapping_t command_table[] = {
   {"LPUSH",   REDIS_CMD_LPUSH},
   {"LRANGE",  REDIS_CMD_LRANGE},
   {"LLEN",    REDIS_CMD_LLEN},
-  {"LPOP",    REDIS_CMD_LPOP}
+  {"LPOP",    REDIS_CMD_LPOP},
+  {"BLPOP",   REDIS_CMD_BLPOP},
+  {"BRPOP",   REDIS_CMD_BRPOP}
 };
 
 #define COMMANDS_TOTAL (sizeof(command_table)/sizeof(command_table[0]))

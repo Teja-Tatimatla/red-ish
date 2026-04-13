@@ -1,3 +1,5 @@
+// TODO: Work on thsi API, this is revealing too much
+// TODO: Implement opaque pointer
 #ifndef HASH_MAP_H
 #define HASH_MAP_H
 
@@ -37,17 +39,15 @@ typedef struct hash_map_container_t {
   map_node_t** hash_map;
   size_t length;
   size_t capacity;
-  map_operations_t map_ops;
+  const map_operations_t* map_ops;
 } hash_map_container_t;
 
-hash_map_container_t* init_hash_map(hash_fn_t hash_fn, compare_keys_t compare_keys,
-                                    free_key_t free_key, free_val_t free_value, copy_key_t copy_key,
-                                    copy_value_t copy_value);
+hash_map_container_t* init_hash_map(const map_operations_t* map_ops);
 void destroy_hash_map(hash_map_container_t* map_container);
 int set_map(hash_map_container_t* map_container,
             const void* key, size_t key_len, const void* value,
             size_t value_len, value_structure_e value_struct);
 map_node_t* get_map(hash_map_container_t* map_container, const void* key, size_t key_len);
-void delete_node(hash_map_container_t* map_container, map_node_t* node, const void* key, size_t key_len);
+int delete_node(hash_map_container_t* map_container, map_node_t* node, const void* key, size_t key_len);
 void destroy_node(const map_operations_t* map_ops, map_node_t* node);
 #endif

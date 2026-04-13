@@ -10,15 +10,8 @@
 static int resize_and_rehash(hash_map_container_t* map_container);
 
 hash_map_container_t*
-init_hash_map(hash_fn_t hash_fn,
-              compare_keys_t compare_keys,
-              free_key_t free_key,
-              free_val_t free_value,
-              copy_key_t copy_key,
-              copy_value_t copy_value) {
-
-  if (hash_fn == NULL || compare_keys == NULL || free_key == NULL ||
-      free_value == NULL || copy_key == NULL || copy_value == NULL) {
+init_hash_map(const map_operations_t* map_ops) {
+  if (map_ops == NULL) {
     return NULL;
   }
 
@@ -34,14 +27,7 @@ init_hash_map(hash_fn_t hash_fn,
   }
 
   map_container->capacity = INITIAL_HASH_MAP_CAPACITY;
-
-  map_container->map_ops.hash_function = hash_fn;
-  map_container->map_ops.compare_keys = compare_keys;
-  map_container->map_ops.free_key = free_key;
-  map_container->map_ops.free_value = free_value;
-  map_container->map_ops.copy_key = copy_key;
-  map_container->map_ops.copy_value = copy_value;
-
+  map_container->map_ops = map_ops;
   return map_container;
 }
 
@@ -74,7 +60,7 @@ destroy_hash_map(hash_map_container_t* map_container) {
     map_node_t* curr = map[i];
     while(curr != NULL) {
       map_node_t* next = curr->next;
-      destroy_node(&map_container->map_ops, curr);
+      destroy_node(map_container->map_ops, curr);
       curr = next;
     }
   }
@@ -157,11 +143,11 @@ set_map(hash_map_container_t* map_container, const void* key, size_t key_len,
     return -1;
   }
 
-  unsigned long hash = map_container->map_ops.hash_function(key, key_len);
+  unsigned long hash = map_container->map_ops->hash_function(key, key_len);
   int index = (int)(hash & (map_container->capacity - 1));
 
   map_node_t** map = map_container->hash_map;
-  map_operations_t map_ops = map_container->map_ops;
+  const map_operations_t* map_ops = map_container->map_ops;
 
   // Index is unoccupied
   if(map[index] == NULL) {
@@ -170,17 +156,17 @@ set_map(hash_map_container_t* map_container, const void* key, size_t key_len,
       return -1;
     }
 
-    node->key = map_ops.copy_key(key, key_len);
+    node->key = map_ops->copy_key(key, key_len);
     node->key_len = key_len;
     if (node->key == NULL) {
-      destroy_node(&map_ops, node);
+      destroy_node(map_ops, node);
       return -1;
     }
 
-    node->value = map_ops.copy_value((void *)value, value_len, value_struct);
+    node->value = map_ops->copy_value((void *)value, value_len, value_struct);
     node->value_len = value_len;
     if (node->value == NULL) {
-      destroy_node(&map_ops, node);
+      destroy_node(map_ops, node);
       return -1;
     }
     node->value_struct = value_struct;
@@ -195,13 +181,13 @@ set_map(hash_map_container_t* map_container, const void* key, size_t key_len,
   map_node_t* curr = map[index];
   while(curr != NULL) {
     // If key exists, update the value
-    if(map_ops.compare_keys(curr->key, curr->key_len, key, key_len)) {
+    if(map_ops->compare_keys(curr->key, curr->key_len, key, key_len)) {
 
-      void* new_value = map_ops.copy_value((void *)value, value_len, value_struct);
+      void* new_value = map_ops->copy_value((void *)value, value_len, value_struct);
       if(new_value == NULL) {
        return -1;
       }
-      map_ops.free_value(curr->value, curr->value_len, curr->value_struct);
+      map_ops->free_value(curr->value, curr->value_len, curr->value_struct);
 
       curr->value = new_value;
       curr->value_len = value_len;
@@ -222,16 +208,16 @@ set_map(hash_map_container_t* map_container, const void* key, size_t key_len,
     return -1;
   }
 
-  node->key = map_ops.copy_key(key, key_len);
+  node->key = map_ops->copy_key(key, key_len);
   if(node->key == NULL) {
-    destroy_node(&map_ops, node);
+    destroy_node(map_ops, node);
     return -1;
   }
   node->key_len = key_len;
 
-  node->value = map_ops.copy_value((void *)value, value_len, value_struct);
+  node->value = map_ops->copy_value((void *)value, value_len, value_struct);
   if (node->value == NULL) {
-    destroy_node(&map_ops, node);
+    destroy_node(map_ops, node);
     return -1;
   }
   node->value_len = value_len;
@@ -249,10 +235,10 @@ get_map(hash_map_container_t* map_container, const void* key, size_t key_len) {
     return NULL;
   }
 
-  map_operations_t map_ops = map_container->map_ops;
+  const map_operations_t* map_ops = map_container->map_ops;
   map_node_t** map = map_container->hash_map;
 
-  unsigned long hash = map_ops.hash_function(key, key_len);
+  unsigned long hash = map_ops->hash_function(key, key_len);
   int index = (int)(hash & (map_container->capacity - 1));
 
   if (map == NULL || index >= map_container->capacity || map[index] == NULL) {
@@ -261,7 +247,7 @@ get_map(hash_map_container_t* map_container, const void* key, size_t key_len) {
 
   map_node_t* curr = map[index];
   while(curr != NULL) {
-    if(map_ops.compare_keys(curr->key, curr->key_len, key, key_len)) {
+    if(map_ops->compare_keys(curr->key, curr->key_len, key, key_len)) {
       return curr;
     }
 
@@ -271,37 +257,38 @@ get_map(hash_map_container_t* map_container, const void* key, size_t key_len) {
   return NULL;
 }
 
-void
+int
 delete_node(hash_map_container_t* map_container, map_node_t* node, const void* key, size_t key_len) {
   if(map_container == NULL || key == NULL) {
-    return;
+    return 0;
   }
 
   map_node_t** map = map_container->hash_map;
-  map_operations_t map_ops = map_container->map_ops;
+  const map_operations_t* map_ops = map_container->map_ops;
 
-  unsigned long hash = map_container->map_ops.hash_function(key, key_len);
+  unsigned long hash = map_container->map_ops->hash_function(key, key_len);
   int index = (int)(hash & (map_container->capacity - 1));
 
   if (map == NULL || index >= map_container->capacity || map[index] == NULL) {
-    return;
+    return 0;
   }
 
   map_node_t* curr = map[index];
   map_node_t* prev = NULL;
   while(curr != NULL) {
-    if(map_ops.compare_keys(curr->key, curr->key_len, key, key_len)) {
+    if(map_ops->compare_keys(curr->key, curr->key_len, key, key_len)) {
       if(prev == NULL) {
         map[index] = curr->next;
       } else {
         prev->next = curr->next;
       }
 
-      destroy_node(&map_ops, curr);
+      destroy_node(map_ops, curr);
       map_container->length--;
-      return;
+      return 0;
     }
     prev = curr;
     curr = curr->next;
   }
+  return 1;
 }
