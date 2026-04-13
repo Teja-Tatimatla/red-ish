@@ -4,6 +4,7 @@
 
 #include "../../buffer/buffer.h"
 #include "../../resp_parser/resp_parser.h"
+#include "../../resp_utils/resp_utils.h"
 #include "../../resp_response_builder/resp_response_builder_utils.h"
 
 int
@@ -35,27 +36,29 @@ respond_to_lpop(buffer_t* write_buffer, resp_data_t* resp_data, hash_map_contain
   }
 
   if(resp_data->argc == 3) {
-    char* str_num_elements_pop = strndup((char *)resp_data->argv[2], resp_data->argv_len[2]);
-    long long_num_elements_pop = strtol(str_num_elements_pop, NULL, 10);
-    int int_num_elements_pop = (int)long_num_elements_pop;
+    uint8_t* span_bytes = resp_data->argv[2];
+    size_t span_bytes_len = resp_data->argv_len[2];
+    int span;
 
-    if(int_num_elements_pop > linked_list->length) {
-      int_num_elements_pop = linked_list->length;
-    }
-
-    if(int_num_elements_pop == 0) {
-      build_empty_array(write_buffer);
-      free(str_num_elements_pop);
-      return 1;
-    }
-
-    if(build_array_response_for_lpop(write_buffer, linked_list, int_num_elements_pop) != 1) {
+    if(parse_int_bytes(span_bytes, span_bytes_len, &span) == -1) {
       build_error_response(write_buffer, "ERR 'LPOP' failed");
-      free(str_num_elements_pop);
       return 1;
     }
 
-    free(str_num_elements_pop);
+    if(span > linked_list->length) {
+      span = linked_list->length;
+    }
+
+    if(span == 0) {
+      build_empty_array(write_buffer);
+      return 1;
+    }
+
+    if(build_array_response_for_lpop(write_buffer, linked_list, span) != 1) {
+      build_error_response(write_buffer, "ERR 'LPOP' failed");
+      return 1;
+    }
+
   }
 
   return 1;
