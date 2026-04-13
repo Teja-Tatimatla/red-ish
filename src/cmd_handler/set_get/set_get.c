@@ -36,7 +36,8 @@ respond_to_set(buffer_t* write_buffer, resp_data_t* resp_data, hash_map_containe
   } else {
     set_value_with_options_t* value_struct = init_set_value_with_options_struct(value, value_len);
     if(set_timer(value_struct, resp_data) == 0) {
-      map_container->map_ops.free_value(value_struct, sizeof(*value_struct), TIMER);
+      //map_container->map_ops->free_value(value_struct, sizeof(*value_struct), TIMER);
+      free_value(value_struct, sizeof(*value_struct), TIMER);
       build_error_response(write_buffer, "ERR incorrect number of arguments for 'SET'");
       return 1;
     }

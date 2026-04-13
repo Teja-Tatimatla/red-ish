@@ -107,6 +107,11 @@ build_null_bulk_string_response(buffer_t* write_buffer) {
 // Move this to generic array builder
 int
 build_array_response_for_lrange(buffer_t* write_buffer, list_node_t* node, size_t span) {
+  if (node == NULL) {
+    build_empty_array(write_buffer);
+    return 1;
+  }
+
   uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
   char header[64];
   int header_len = snprintf(header, sizeof(header), "*%zu\r\n", span + 1);
@@ -157,6 +162,10 @@ build_array_response_for_lpop(buffer_t* write_buffer, linked_list_t* linked_list
   write_buffer->cursor += header_len;
   buffer_len = header_len;
 
+  if(elements_to_remove > linked_list->length) {
+    elements_to_remove = linked_list->length;
+  }
+
   list_node_t* curr = linked_list->head;
   for(int i = 0; i < elements_to_remove && curr != NULL; i++) {
     list_node_t* next = curr->next;
@@ -166,22 +175,49 @@ build_array_response_for_lpop(buffer_t* write_buffer, linked_list_t* linked_list
     write_buffer->cursor += write_buffer->length;
     buffer_len += write_buffer->length;
 
-    destroy_list_node(curr);
+    if(pop_elements_from_list(linked_list, 1, 0) == 0) {
+      return 0;
+    }
     curr = next;
-    linked_list->length -= 1;
-  }
-
-  linked_list->head = curr;
-
-  if(curr == NULL) {
-    linked_list->tail = NULL;
-    linked_list->length = 0;
-  } else {
-   linked_list->head->prev = NULL;
   }
 
   write_buffer->cursor = cursor_copy;
   write_buffer->length = buffer_len;
 
+  return 1;
+}
+
+// TODO: Write a generic array bulder instead of writing command specific array builders
+int
+build_array_response_for_blpop_brpop(buffer_t* write_buffer, char* list_key, size_t list_key_len, char* popped_val, size_t popped_val_len) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+  size_t cursor_copy = write_buffer->cursor;
+  size_t buffer_len;
+
+  char header[64];
+  int header_len = snprintf(header, sizeof(header), "*2\r\n");
+  if(header_len < 0) {
+    return 0;
+  }
+
+  memcpy(buffer, header, header_len);
+  write_buffer->cursor += header_len;
+  buffer_len = header_len;
+
+  if(build_bulk_string_response(write_buffer, (uint8_t *)list_key, list_key_len) == 0) {
+    return 0;
+  }
+  write_buffer->cursor += write_buffer->length;
+  buffer_len += write_buffer->length;
+
+  if(build_bulk_string_response(write_buffer, (uint8_t *)popped_val, popped_val_len) == 0) {
+    return 0;
+  }
+  write_buffer->cursor += write_buffer->length;
+  buffer_len += write_buffer->length;
+
+
+  write_buffer->cursor = cursor_copy;
+  write_buffer->length = buffer_len;
   return 1;
 }

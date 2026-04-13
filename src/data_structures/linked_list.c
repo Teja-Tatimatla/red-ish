@@ -7,13 +7,27 @@
 
 void destroy_list_node(list_node_t* list_node);
 void destroy_linked_list(linked_list_t* linked_list);
-void destroy_client_waiting_list_node(client_waiting_list_node_t* waiting_list_node);
 
 linked_list_t*
-init_linked_list() {
+init_linked_list(char* key, size_t key_len) {
   linked_list_t* linked_list = calloc(1, sizeof(*linked_list));
   if(linked_list == NULL) {
     printf("Failed to allocate memory for linked list: %s\n", strerror(errno));
+    return NULL;
+  }
+
+  linked_list->key = calloc(key_len + 1, sizeof(char));
+  if(linked_list->key == NULL) {
+    printf("Failed to allocate memory for node value: %s\n", strerror(errno));
+    free(linked_list);
+    return NULL;
+  }
+  memcpy(linked_list->key, key, key_len);
+  linked_list->key[key_len] = '\0';
+  linked_list->key_len = key_len;
+
+  linked_list->client_wait_list = calloc(1, sizeof(*linked_list->client_wait_list));
+  if(linked_list->client_wait_list == NULL) {
     return NULL;
   }
 
@@ -33,27 +47,33 @@ destroy_linked_list(linked_list_t* linked_list) {
     curr_list_node = next;
   }
 
+  free(linked_list->key);
   free(linked_list);
 }
 
-list_node_t*
-init_list_node(char* value, size_t value_len) {
+static list_node_t*
+init_list_node(void* value, size_t value_len, int ref) {
   list_node_t* list_node = calloc(1, sizeof(*list_node));
   if(list_node == NULL) {
     printf("Failed to allocate memory for linked list node: %s\n", strerror(errno));
     return NULL;
   }
 
-  list_node->value = calloc(value_len + 1, sizeof(char));
-  if(list_node->value == NULL) {
-    printf("Failed to allocate memory for node value: %s\n", strerror(errno));
-    free(list_node);
-    return NULL;
+  // If value is not reference type make a deep copy
+  if(ref == 0) {
+    list_node->value = calloc(value_len + 1, sizeof(*list_node->value));
+    if(list_node->value == NULL) {
+      printf("Failed to allocate memory for node value: %s\n", strerror(errno));
+      free(list_node);
+      return NULL;
+    }
+    memcpy(list_node->value, value, value_len);
+    ((char *)list_node->value)[value_len] = '\0';
+    list_node->value_len = value_len;
+  } else {
+    list_node->value = value;
   }
-  memcpy(list_node->value, value, value_len);
-  list_node->value[value_len] = '\0';
 
-  list_node->value_len = value_len;
   return list_node;
 }
 
@@ -71,90 +91,27 @@ destroy_list_node(list_node_t* list_node) {
   return;
 }
 
-linked_list_t*
-add_element(linked_list_t* linked_list, char* value, size_t value_len, int append) {
-  if(value == NULL) {
-    return NULL;
-  }
-
-  if(linked_list != NULL) {
-    list_node_t* new_node = init_list_node(value, value_len);
-    if(new_node == NULL) {
-      return NULL;
-    }
-
-    // Rewrite, awkward and cluttered
-    if(append == 1) {
-      // Case when list has zero elements
-      if(linked_list->length == 0) {
-        linked_list->head = new_node;
-        linked_list->tail = new_node;
-        linked_list->length += 1;
-        return linked_list;
-      }
-
-      new_node->prev = linked_list->tail;
-      linked_list->tail->next = new_node;
-      linked_list->tail = new_node;
-
-      linked_list->length += 1;
-      return linked_list;
-    } else {
-      // Case when list has zero elements
-      if(linked_list->length == 0) {
-        linked_list->head = new_node;
-        linked_list->length += 1;
-        return linked_list;
-      }
-
-      new_node->next = linked_list->head;
-      linked_list->head->prev = new_node;
-      linked_list->head = new_node;
-
-      linked_list->length += 1;
-      return linked_list;
-    }
-  }
-
-
-  linked_list = init_linked_list();
-  if(linked_list == NULL) {
-    return NULL;
-  }
-
-  list_node_t* first_node = init_list_node(value, value_len);
-  if(first_node == NULL) {
-    return NULL;
-  }
-
-  linked_list->head = first_node;
-  linked_list->tail = first_node;
-  linked_list->length += 1;
-
-  return linked_list;
-}
-
-
 int
-add_element_to_list(linked_list_t* linked_list, char* value, size_t value_len, int append) {
-  if(linked_list == NULL || value == NULL) {
+add_element(linked_list_t* linked_list, void* value, size_t value_len, int append, int ref) {
+  if(value == NULL || linked_list == NULL) {
     return 0;
   }
 
-  list_node_t* new_node = init_list_node(value, value_len);
+  list_node_t* new_node = init_list_node(value, value_len, ref);
   if(new_node == NULL) {
     return 0;
   }
 
+  // Rewrite, awkward and cluttered
   if(append == 1) {
-    if(linked_list->tail == NULL) {
-      linked_list->head->next = new_node;
-      new_node->prev = linked_list->head;
+    // Case when list has zero elements
+    if(linked_list->length == 0) {
+      linked_list->head = new_node;
       linked_list->tail = new_node;
-
       linked_list->length += 1;
       return 1;
     }
+
     new_node->prev = linked_list->tail;
     linked_list->tail->next = new_node;
     linked_list->tail = new_node;
@@ -162,6 +119,14 @@ add_element_to_list(linked_list_t* linked_list, char* value, size_t value_len, i
     linked_list->length += 1;
     return 1;
   } else {
+    // Case when list has zero elements
+    if(linked_list->length == 0) {
+      linked_list->head = new_node;
+      linked_list->tail = new_node;
+      linked_list->length += 1;
+      return 1;
+    }
+
     new_node->next = linked_list->head;
     linked_list->head->prev = new_node;
     linked_list->head = new_node;
@@ -170,6 +135,59 @@ add_element_to_list(linked_list_t* linked_list, char* value, size_t value_len, i
     return 1;
   }
 
+  return 1;
+}
+
+
+// direction 1 is right (tail)
+// direction 0 is left (head)
+int
+pop_elements_from_list(linked_list_t* linked_list, size_t span, int direction) {
+  if(linked_list == NULL || linked_list->length == 0 || span == 0) {
+    return 0;
+  }
+
+  if(span > linked_list->length) {
+    span = linked_list->length;
+  }
+
+  if (span == linked_list->length) {
+    list_node_t* curr = linked_list->head;
+    while (curr != NULL) {
+      list_node_t* next = curr->next;
+      destroy_list_node(curr);
+      curr = next;
+    }
+    linked_list->head = NULL;
+    linked_list->tail = NULL;
+    linked_list->length = 0;
+    return 1;
+  }
+
+  if(direction == 0) {
+    list_node_t* curr = linked_list->head;
+    for(size_t i = 0; i < span && curr!= NULL; i++) {
+      list_node_t* next = curr->next;
+      destroy_list_node(curr);
+      curr = next;
+      linked_list->length--;
+    }
+
+    linked_list->head = curr;
+    linked_list->head->prev = NULL;
+    return 1;
+  }
+
+  list_node_t* curr = linked_list->tail;
+  for(size_t i = 0; i < span && curr != NULL; i++) {
+    list_node_t* prev = curr->prev;
+    destroy_list_node(curr);
+    curr = prev;
+    linked_list->length--;
+  }
+  linked_list->tail = curr;
+  linked_list->tail->next = NULL;
+  return 1;
 }
 
 // Implement getting elements from the list
