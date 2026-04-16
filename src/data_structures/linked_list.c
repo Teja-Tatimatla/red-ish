@@ -28,6 +28,26 @@ init_linked_list(char* key, size_t key_len) {
 
   linked_list->client_wait_list = calloc(1, sizeof(*linked_list->client_wait_list));
   if(linked_list->client_wait_list == NULL) {
+    free(linked_list->key);
+    free(linked_list);
+    return NULL;
+  }
+
+  return linked_list;
+}
+
+linked_list_t*
+init_linked_list_empty() {
+  linked_list_t* linked_list = calloc(1, sizeof(*linked_list));
+  if(linked_list == NULL) {
+    printf("Failed to allocate memory for linked list: %s\n", strerror(errno));
+    return NULL;
+  }
+
+  linked_list->client_wait_list = calloc(1, sizeof(*linked_list->client_wait_list));
+  if(linked_list->client_wait_list == NULL) {
+    free(linked_list->key);
+    free(linked_list);
     return NULL;
   }
 
@@ -72,6 +92,7 @@ init_list_node(void* value, size_t value_len, int ref) {
     list_node->value_len = value_len;
   } else {
     list_node->value = value;
+    list_node->value_len = value_len;
   }
 
   return list_node;
@@ -91,51 +112,31 @@ destroy_list_node(list_node_t* list_node) {
   return;
 }
 
-int
+list_node_t*
 add_element(linked_list_t* linked_list, void* value, size_t value_len, int append, int ref) {
   if(value == NULL || linked_list == NULL) {
-    return 0;
+    return NULL;
   }
 
   list_node_t* new_node = init_list_node(value, value_len, ref);
   if(new_node == NULL) {
-    return 0;
+    return NULL;
   }
 
-  // Rewrite, awkward and cluttered
-  if(append == 1) {
-    // Case when list has zero elements
-    if(linked_list->length == 0) {
-      linked_list->head = new_node;
-      linked_list->tail = new_node;
-      linked_list->length += 1;
-      return 1;
-    }
-
+  if(linked_list->length == 0) {
+    linked_list->head = linked_list->tail = new_node;
+  } else if(append == 1) {
     new_node->prev = linked_list->tail;
     linked_list->tail->next = new_node;
     linked_list->tail = new_node;
-
-    linked_list->length += 1;
-    return 1;
   } else {
-    // Case when list has zero elements
-    if(linked_list->length == 0) {
-      linked_list->head = new_node;
-      linked_list->tail = new_node;
-      linked_list->length += 1;
-      return 1;
-    }
-
     new_node->next = linked_list->head;
     linked_list->head->prev = new_node;
     linked_list->head = new_node;
-
-    linked_list->length += 1;
-    return 1;
   }
 
-  return 1;
+  linked_list->length++;
+  return new_node;
 }
 
 
@@ -148,25 +149,20 @@ pop_elements_from_list(linked_list_t* linked_list, size_t span, int direction) {
   }
 
   if(span > linked_list->length) {
-    span = linked_list->length;
-  }
-
-  if (span == linked_list->length) {
     list_node_t* curr = linked_list->head;
     while (curr != NULL) {
       list_node_t* next = curr->next;
       destroy_list_node(curr);
       curr = next;
     }
-    linked_list->head = NULL;
-    linked_list->tail = NULL;
+    linked_list->head = linked_list->tail = NULL;
     linked_list->length = 0;
     return 1;
   }
 
   if(direction == 0) {
     list_node_t* curr = linked_list->head;
-    for(size_t i = 0; i < span && curr!= NULL; i++) {
+    for(size_t i = 0; i < span && curr; i++) {
       list_node_t* next = curr->next;
       destroy_list_node(curr);
       curr = next;
@@ -174,19 +170,75 @@ pop_elements_from_list(linked_list_t* linked_list, size_t span, int direction) {
     }
 
     linked_list->head = curr;
-    linked_list->head->prev = NULL;
+    if(curr) {
+     linked_list->head->prev = NULL;
+    } else {
+      linked_list->tail = NULL;
+    }
     return 1;
   }
 
   list_node_t* curr = linked_list->tail;
-  for(size_t i = 0; i < span && curr != NULL; i++) {
+  for(size_t i = 0; i < span && curr; i++) {
     list_node_t* prev = curr->prev;
     destroy_list_node(curr);
     curr = prev;
     linked_list->length--;
   }
   linked_list->tail = curr;
-  linked_list->tail->next = NULL;
+  if(curr) {
+   linked_list->tail->next = NULL;
+  } else {
+    linked_list->head = NULL;
+  }
+
+  return 1;
+}
+
+int
+pop_at_index(linked_list_t* linked_list, size_t index) {
+  if(linked_list == NULL) {
+    return 0;
+  }
+
+  if(index < 0 || index > linked_list->length) {
+    return 0;
+  }
+
+  list_node_t* curr = linked_list->head;
+  for(size_t i = 0; i <= index; i++) {
+    curr = curr->next;
+  }
+
+  list_node_t* prev = curr->prev;
+  list_node_t* next = curr->next;
+
+  prev->next = next;
+  next->prev = prev;
+
+  destroy_list_node(curr);
+  linked_list->length--;
+  return 1;
+}
+
+int
+pop_node_from_list(linked_list_t* linked_list, list_node_t* target_node) {
+  if(linked_list == NULL || target_node == NULL) {
+    return 0;
+  }
+
+  list_node_t* curr_node = linked_list->head;
+  while(curr_node != NULL) {
+    list_node_t* next = curr_node->next;
+    if(curr_node->value_len == target_node->value_len && curr_node->value == target_node->value) {
+      list_node_t* prev = curr_node->prev;
+      prev->next = next;
+      next->prev = prev;
+      destroy_list_node(curr_node);
+      break;
+    }
+    curr_node = next;
+  }
   return 1;
 }
 

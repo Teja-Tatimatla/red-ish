@@ -3,11 +3,9 @@
 #include <netinet/in.h>
 #include <string.h>
 #include <errno.h>
-#include <fcntl.h>
 
 #include "../config.h"
-
-int set_connection_non_blocking(int fd);
+#include "../utils/utils.h"
 
 int
 init_listener() {
@@ -43,41 +41,10 @@ init_listener() {
         return -1;
     }
 
-    if(set_connection_non_blocking(server_fd) == -1) {
+    if(set_fd_non_blocking(server_fd) == -1) {
         printf("Failed to set listening socket as non blocking: %s\n", strerror(errno));
         return -1;
     }
 
     return server_fd;
-}
-
-int
-set_connection_non_blocking(int fd) {
-    int flags, status;
-
-    flags = fcntl(fd, F_GETFL, 0);
-    if(flags == -1) {
-        printf("failed to get fd flags: %s\n", strerror(errno));
-        return -1;
-    }
-
-    status = fcntl(fd, F_SETFL, flags | O_NONBLOCK);
-    if(status == -1) {
-        printf("Failed to set non block flag on fd: %s\n", strerror(errno));
-        return -1;
-    }
-
-    flags = fcntl(fd, F_GETFD, 0);
-    if(flags == -1) {
-        printf("failed to get fd flags: %s\n", strerror(errno));
-        return -1;
-    }
-
-    status = fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
-    if(status == -1) {
-        printf("Failed to set close on exec flag on fd: %s\n", strerror(errno));
-        return -1;
-    }
-
-    return status;
 }

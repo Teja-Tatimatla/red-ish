@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -150,4 +151,9 @@ pop_min_heap(min_heap_t* min_heap) {
 void*
 get_min(min_heap_t* min_heap) {
   return min_heap->min_heap[1];
+}
+
+size_t
+get_min_heap_len(min_heap_t* min_heap) {
+  return min_heap->length;
 }

@@ -1,8 +1,41 @@
 #include <time.h>
 #include <string.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <errno.h>
 
-#include "utils.h"
+
+int
+set_fd_non_blocking(int fd) {
+    int flags, status;
+
+    flags = fcntl(fd, F_GETFL, 0);
+    if(flags == -1) {
+        printf("failed to get fd flags: %s\n", strerror(errno));
+        return -1;
+    }
+
+    status = fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    if(status == -1) {
+        printf("Failed to set non block flag on fd: %s\n", strerror(errno));
+        return -1;
+    }
+
+    flags = fcntl(fd, F_GETFD, 0);
+    if(flags == -1) {
+        printf("failed to get fd flags: %s\n", strerror(errno));
+        return -1;
+    }
+
+    status = fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+    if(status == -1) {
+        printf("Failed to set close on exec flag on fd: %s\n", strerror(errno));
+        return -1;
+    }
+
+    return status;
+}
 
 unsigned long
 djb2_hash_func(const void* key, size_t str_len) {

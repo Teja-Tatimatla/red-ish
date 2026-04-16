@@ -10,13 +10,17 @@
 
 typedef struct resp_data_t resp_data_t;
 
+typedef struct wait_list_t {
+  linked_list_t* list;
+  list_node_t* node;
+} wait_list_t;
+
 typedef struct {
-  redis_command_e cmd;
-  uint8_t* blocking_resp_req;
-  size_t req_len;
   int is_blocked;
-  linked_list_t* waiting_on_list;
-  unsigned long timer;
+  int direction;
+  wait_list_t* wait_list[MAX_WAIT_LIST];
+  size_t wait_list_len;
+  uint64_t block_gen;
 } connection_state_t;
 
 typedef struct connection_t {
@@ -30,5 +34,7 @@ typedef struct connection_t {
 
 connection_t* init_connection(int fd);
 void destroy_connection(connection_t* connection);
+
+wait_list_t* init_wait_list(linked_list_t* list, list_node_t* node);
 
 #endif

@@ -122,17 +122,18 @@ set_timer(set_value_with_options_t* set_data, resp_data_t* resp_data) {
   set_data->option = lookup_set_option(cmd, cmd_len);
   switch (set_data->option) {
     case SET_EX:
-      time_now = get_time_sec();
       if(parse_int_bytes(timer_bytes, timer_bytes_len, &timeout) == -1) {
         return 0;
       }
+      // Convert seconds to milliseconds to maintain precision
+      time_now = get_time_ms() + (timeout * 1000LL);
       break;
 
     case SET_PX:
-      time_now = get_time_ms();
       if(parse_int_bytes(timer_bytes, timer_bytes_len, &timeout) == -1) {
         return 0;
       }
+      time_now = get_time_ms();
       break;
 
     case UNKONWN_OPTION:
