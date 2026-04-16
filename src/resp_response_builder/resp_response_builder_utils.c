@@ -91,6 +91,17 @@ build_empty_array(buffer_t* write_buffer) {
   return 1;
 }
 
+/* Build null array *-1\r\n */
+int
+build_null_array(buffer_t* write_buffer) {
+  uint8_t* buffer = write_buffer->buffer + write_buffer->cursor;
+
+  // TODO: Check buffer capacity before writing to it
+  memcpy(buffer, "*-1\r\n", 5);
+  write_buffer->length = 5;
+  return 1;
+}
+
 /* Build null bulk string $-1\r\n */
 int
 build_null_bulk_string_response(buffer_t* write_buffer) {

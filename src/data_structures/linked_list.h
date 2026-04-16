@@ -33,10 +33,12 @@ typedef struct linked_list_t {
 
 void destroy_linked_list_container(linked_list_t* list_container);
 linked_list_t* init_linked_list(char* key, size_t key_len);
+linked_list_t* init_linked_list_empty();
 void destroy_linked_list(linked_list_t* linked_list);
-int add_element(linked_list_t* linked_list, void* value, size_t value_len, int append, int ref);
+list_node_t* add_element(linked_list_t* linked_list, void* value, size_t value_len, int append, int ref);
 list_node_t* get_list_elements(linked_list_t* linked_list, char* key, size_t key_len, int start_index, int end_index, size_t* span);
 int pop_elements_from_list(linked_list_t* linked_list, size_t span, int direction);
+int pop_at_index(linked_list_t* linked_list, size_t index);
 
 // Used in resp_response_builder_utils -> API shouldn't expose this, bad design
 void destroy_list_node(list_node_t* list_node);

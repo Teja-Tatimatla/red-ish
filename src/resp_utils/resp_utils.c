@@ -30,19 +30,12 @@ static const redis_command_mapping_t command_table[] = {
 
 resp_data_t*
 init_resp_data() {
-  resp_data_t* parsed_data = (resp_data_t *)malloc(sizeof(*parsed_data));
+  resp_data_t* parsed_data = calloc(1, sizeof(*parsed_data));
   if(parsed_data == NULL) {
     return NULL;
   }
 
   parsed_data->cmd = REDIS_CMD_UNKNOWN;
-  parsed_data->argc = 0;
-  parsed_data->cursor = 0;
-
-  for(size_t i = 0; i < MAX_RESP_ARGUMENTS; i++) {
-    parsed_data->argv[i] = NULL;
-    parsed_data->argv_len[i] = 0;
-  }
 
   return parsed_data;
 }
@@ -51,13 +44,6 @@ void
 destroy_resp_data(resp_data_t* parsed_data) {
   if(parsed_data == NULL) {
     return;
-  }
-
-  for(size_t i = 0; i < parsed_data->argc; i++) {
-    if(parsed_data->argv[i] != NULL) {
-      free(parsed_data->argv[i]);
-      parsed_data->argv[i] = NULL;
-    }
   }
 
   free(parsed_data);
@@ -120,6 +106,91 @@ parse_int_bytes(uint8_t *buffer, size_t text_len, int *out_value) {
   *out_value = value * sign;
   return 0;
 }
+
+// ****************** parse_timeout_ms_bytes is AI generated ******************
+int
+parse_timeout_ms_bytes(const uint8_t* buffer, size_t text_len, long long* out_ms) {
+  if(buffer == NULL || text_len == 0 || out_ms == NULL) {
+    fprintf(stderr, "parse_timeout_ms: bad args\n");
+    return -1;
+  }
+
+  size_t i = 0;
+
+  if(buffer[i] == '-') {
+    fprintf(stderr, "parse_timeout_ms: negative timeout not allowed\n");
+    return -1;
+  }
+
+  long long whole = 0;
+  long long frac = 0;
+  int frac_digits = 0;
+  int saw_digit = 0;
+  int seen_dot = 0;
+
+  for(; i < text_len; i++) {
+    uint8_t ch = buffer[i];
+
+    if(ch >= '0' && ch <= '9') {
+      saw_digit = 1;
+      int digit = ch - '0';
+
+      if(!seen_dot) {
+        if(whole > (LLONG_MAX - digit) / 10) {
+          fprintf(stderr, "parse_timeout_ms: overflow in whole part\n");
+          return -1;
+        }
+        whole = whole * 10 + digit;
+      } else {
+        // Support up to millisecond precision: 0.1, 0.25, 0.250
+        if(frac_digits >= 3) {
+          fprintf(stderr, "parse_timeout_ms: too many fractional digits\n");
+          return -1;
+        }
+        frac = frac * 10 + digit;
+        frac_digits++;
+      }
+      continue;
+    }
+
+    if(ch == '.') {
+      if(seen_dot) {
+        fprintf(stderr, "parse_timeout_ms: multiple dots\n");
+        return -1;
+      }
+      seen_dot = 1;
+      continue;
+    }
+
+    fprintf(stderr, "parse_timeout_ms: invalid byte=0x%02x at index=%zu\n", ch, i);
+    return -1;
+  }
+
+  if(!saw_digit) {
+    fprintf(stderr, "parse_timeout_ms: no digits\n");
+    return -1;
+  }
+
+  if(whole > LLONG_MAX / 1000) {
+    fprintf(stderr, "parse_timeout_ms: overflow in ms conversion\n");
+    return -1;
+  }
+
+  long long ms = whole * 1000;
+
+  if(frac_digits == 1) {
+    ms += frac * 100;   // 0.2 => 200 ms
+  } else if(frac_digits == 2) {
+    ms += frac * 10;    // 0.25 => 250 ms
+  } else if(frac_digits == 3) {
+    ms += frac;         // 0.250 => 250 ms
+  }
+
+  *out_ms = ms;
+  return 0;
+}
+
+// ******************************************************
 
 redis_command_e
 lookup_redis_command(uint8_t* argv0, size_t argv0_len) {

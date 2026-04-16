@@ -7,8 +7,10 @@
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <sys/timerfd.h>
 
 #include "../config.h"
+#include "../utils/utils.h"
 #include "../connection/connection.h"
 #include "../socket_utils/socket_utils.h"
 #include "../client_handler/client_handler.h"
@@ -17,11 +19,27 @@
 #include "../store/store.h"
 #include "../data_structures/hash_map.h"
 #include "../data_structures/linked_list.h"
+#include "../wait_handler/wait_handler.h"
+
+static int timer_id = 0;
 
 int
 epoll_manager() {
   int server_fd, epoll_fd, number_of_ready_events, read_status, write_status;
-  struct epoll_event listener_event, events[MAX_EVENTS_PER_LOOP];
+  struct epoll_event listener_event, timer_event, events[MAX_EVENTS_PER_LOOP];
+
+  // For epoll timer event
+  int timer_fd = timerfd_create(CLOCK_MONOTONIC, 0);
+  if(timer_fd < 0) {
+    return -1;
+  }
+  if(set_fd_non_blocking(timer_fd) < 0) {
+    return -1;
+  }
+  store.timer_fd = timer_fd;
+  // Set the timer to zero initially (disarmed)
+  struct itimerspec timer_spec = {0};
+  timerfd_settime(timer_fd, 0, &timer_spec, NULL);
 
   setbuf(stdout, NULL);
   setbuf(stderr, NULL);
@@ -41,6 +59,7 @@ epoll_manager() {
     printf("Failed to create epoll: %s\n", strerror(errno));
     return -1;
   }
+  store.epoll_fd = epoll_fd;
 
   listener_event.events = EPOLLIN | EPOLLET;
   listener_event.data.ptr = NULL;
@@ -48,6 +67,16 @@ epoll_manager() {
     printf("Failed to register epoll listener event: %s\n", strerror(errno));
     close(server_fd);
     close(epoll_fd);
+    return -1;
+  }
+
+  timer_event.events = EPOLLIN | EPOLLET;
+  timer_event.data.ptr = &timer_id;
+  if(epoll_ctl(epoll_fd, EPOLL_CTL_ADD, timer_fd, &timer_event) == -1) {
+    printf("Failed to register epoll listener event: %s\n", strerror(errno));
+    close(server_fd);
+    close(epoll_fd);
+    close(timer_fd);
     return -1;
   }
 
@@ -67,6 +96,14 @@ epoll_manager() {
       uint32_t flags = event->events;
       resp_data_t resp_data;
 
+      if(connection == (void*)&timer_id){
+        uint64_t ticks;
+        read(timer_fd, &ticks, sizeof(ticks));
+
+        wait_handler();
+        continue;
+      }
+
       if(connection == NULL) {
         for(;;) {
           int client_fd = accept(server_fd, NULL, NULL);
@@ -84,7 +121,7 @@ epoll_manager() {
             break;
           }
 
-          if(set_connection_non_blocking(client_fd) < 0) {
+          if(set_fd_non_blocking(client_fd) < 0) {
             printf("Failed to set connection to non blocking: %s\n", strerror(errno));
             return -1;
           }

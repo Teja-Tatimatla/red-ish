@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+int set_fd_non_blocking(int fd);
 unsigned long djb2_hash_func(const void* key, size_t str_len);
 long long get_time_ms();
 long get_time_sec();
